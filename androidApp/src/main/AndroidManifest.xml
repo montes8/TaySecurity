@@ -42,6 +42,8 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPermission" />
     <uses-feature android:name="android.hardware.camera" android:required="true" />
     <!-- Permiso para Android 12 (API 31/32) e inferiores -->
     <uses-permission

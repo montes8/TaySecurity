@@ -313,6 +313,8 @@ fun ScanScreen(
 
 @Composable
 fun DeviceItemCard(device: DeviceScanResult) {
+    val detectedBrand = MacVendorLookup.getBrandFromNameOrType(device.hostName, device.deviceType)
+
     val (icon, iconColor, badgeText) = when {
         device.isGateway -> Triple(Icons.Default.Router, Color.Magenta, "Router")
         device.isSelf -> Triple(Icons.Default.Smartphone, Color.Green, "Tu Móvil")
@@ -324,6 +326,12 @@ fun DeviceItemCard(device: DeviceScanResult) {
         device.deviceType.contains("TV", ignoreCase = true) || device.deviceType.contains("Media", ignoreCase = true) -> Triple(Icons.Default.Tv, Color(0xFFFF9800), "Smart TV")
         device.deviceType.contains("Impresora", ignoreCase = true) -> Triple(Icons.Default.Print, Color(0xFF9C27B0), "Impresora")
         else -> Triple(Icons.Default.Lan, Color.Cyan, "Red Local")
+    }
+
+    val displayBadge = if (detectedBrand != null && !badgeText.contains(detectedBrand, ignoreCase = true)) {
+        "$badgeText • $detectedBrand"
+    } else {
+        badgeText
     }
 
     Card(
@@ -384,7 +392,7 @@ fun DeviceItemCard(device: DeviceScanResult) {
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = badgeText,
+                    text = displayBadge,
                     color = iconColor,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

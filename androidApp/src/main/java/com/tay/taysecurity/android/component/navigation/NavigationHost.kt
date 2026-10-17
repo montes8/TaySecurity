@@ -18,6 +18,8 @@ import com.tay.taysecurity.android.security.SecureDestination
 import com.tay.taysecurity.android.ui.home.ScreenHome
 import com.tay.taysecurity.android.ui.home.blocking.BlockingScreen
 import com.tay.taysecurity.android.ui.home.extra.ExtraScreen
+import com.tay.taysecurity.android.ui.home.extra.PrivacyStatusScreen
+import com.tay.taysecurity.android.ui.home.extra.SecurityHelpListScreen
 import com.tay.taysecurity.android.ui.image.ImageScreen
 import com.tay.taysecurity.android.ui.info.InfoScreen
 import com.tay.taysecurity.android.ui.home.security.SecurityScreen
@@ -133,6 +135,19 @@ fun NavigationHostMain(
             )
         }
 
+        composable<DestinationsMain.SecurityHelpListScreen> {
+            SecurityHelpListScreen(
+                navController = navController,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.PrivacyStatusScreen> {
+            PrivacyStatusScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable<DestinationsMain.NetworkScreen> {
             NetworkScreen(
                 onNetworkClick = { network ->
@@ -218,6 +233,8 @@ sealed interface DestinationsMain {
     @Serializable data object ImageScreen : DestinationsMain
     @Serializable data object ScanScreen : DestinationsMain, SecureDestination
     @Serializable data class RouterAdminScreen(val gatewayIp: String) : DestinationsMain
+    @Serializable data object SecurityHelpListScreen : DestinationsMain
+    @Serializable data object PrivacyStatusScreen : DestinationsMain
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
     @Serializable data class NetworkDetailScreen(
         val ssid: String,

@@ -37,32 +37,24 @@ import androidx.navigation.NavHostController
 import com.tay.taysecurity.android.R
 import com.tay.taysecurity.android.component.TayCardItemNext
 import com.tay.taysecurity.android.component.navigation.DestinationsMain
-import com.tay.taysecurity.android.model.InfoModel
-import com.tay.taysecurity.android.utils.infoBlockingCall
-import com.tay.taysecurity.android.utils.messageBlockingCall
-import com.tay.taysecurity.android.utils.messageBlockingGps
-import com.tay.taysecurity.android.utils.messageBlockingImage
-import com.tay.taysecurity.android.utils.messageBlockingSms
-import com.tay.taysecurity.android.utils.parseFromString
-import com.tay.taysecurity.android.utils.titleBlockingCall
-import com.tay.taysecurity.android.utils.titleBlockingGps
-import com.tay.taysecurity.android.utils.titleBlockingImage
-import com.tay.taysecurity.android.utils.titleBlockingSms
 
 @SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
-fun ExtraScreen( navController: NavHostController) {
+fun ExtraScreen(navController: NavHostController) {
 
-    Column( modifier = Modifier
-        .fillMaxWidth().background(Color.White)
-        .verticalScroll(rememberScrollState())
-        .padding(start = 8.dp, end = 8.dp, bottom = 140.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 8.dp, end = 8.dp, bottom = 140.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
 
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center){
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidLogo(
                 backgroundColor = Color.White,
-                contentColor =  Color.Black,
+                contentColor = Color.Black,
                 padding = 30.dp
             )
         }
@@ -73,41 +65,26 @@ fun ExtraScreen( navController: NavHostController) {
             fontSize = 25.sp,
             textAlign = TextAlign.Center,
             fontFamily = FontFamily(Font(R.font.gabi_regular)),
-            fontWeight= FontWeight.Bold
+            fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(16.dp))
+
         TayCardItemNext(
-            text = titleBlockingCall,
-            subText = infoBlockingCall){
-            navController.navigate(DestinationsMain.InfoScreen(
-                parseFromString(InfoModel(title = titleBlockingCall, message = messageBlockingCall))))
+            text = "Guía de Protecciones y Bloqueos",
+            subText = "Consulta las explicaciones sobre llamadas, SMS, GPS y más."
+        ) {
+            navController.navigate(DestinationsMain.SecurityHelpListScreen)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        TayCardItemNext(
-            text = titleBlockingSms,
-            subText = infoBlockingCall){
-            navController.navigate(DestinationsMain.InfoScreen(
-                parseFromString(InfoModel(title = titleBlockingSms, message = messageBlockingSms))))
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
         TayCardItemNext(
-            text = titleBlockingGps,
-            subText =infoBlockingCall){
-            navController.navigate(DestinationsMain.InfoScreen(
-                parseFromString(InfoModel(title = titleBlockingGps, message = messageBlockingGps))))
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        TayCardItemNext(
-            text = titleBlockingImage,
-            subText =infoBlockingCall){
-            navController.navigate(DestinationsMain.InfoScreen(
-                parseFromString(InfoModel(title = titleBlockingImage, message = messageBlockingImage))))
+            text = "Monitor de Hardware y Privacidad",
+            subText = "Monitorea el uso de micrófono, GPS, bloqueo PIN y biometría."
+        ) {
+            navController.navigate(DestinationsMain.PrivacyStatusScreen)
         }
     }
-
 }
 
 @Composable
@@ -124,11 +101,10 @@ fun AndroidLogo(
             .width(150.dp).height(150.dp)
             .padding(padding)
             .background(backgroundColor)
-            .pointerInput(Unit){
+            .pointerInput(Unit) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
                         change.consume()
-
                         eyesOffset.floatValue += dragAmount.x * 0.50f
                     },
                     onDragEnd = {
@@ -136,7 +112,7 @@ fun AndroidLogo(
                     }
                 )
             }
-    ){
+    ) {
         drawArc(
             startAngle = -180f,
             sweepAngle = 180f,
@@ -161,7 +137,7 @@ fun AndroidLogo(
         rotate(
             degrees = 340f,
             pivot = Offset(size.minDimension * 0.2f, size.minDimension * 0.4f)
-        ){
+        ) {
             drawRoundRect(
                 color = contentColor,
                 size = Size(size.minDimension * 0.035f, size.minDimension * 0.22f),
@@ -173,7 +149,7 @@ fun AndroidLogo(
         rotate(
             degrees = 20f,
             pivot = Offset(size.minDimension * 0.8f, size.minDimension * 0.4f)
-        ){
+        ) {
             drawRoundRect(
                 color = contentColor,
                 size = Size(size.minDimension * 0.035f, size.minDimension * 0.22f),
@@ -183,10 +159,3 @@ fun AndroidLogo(
         }
     }
 }
-
-
-
-
-
-
-
