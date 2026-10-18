@@ -60,11 +60,7 @@ class HomeActivity : ComponentActivity() {
         validateVersionUpdate()
     }
 
-    /**
-     * Configura dinámicamente la vista de privacidad ("Aplicación Protegida").
-     * Esta vista se agrega al `window.decorView` en estado INVISIBLE para que permanezca
-     * pre-calculada en la GPU y pueda renderizarse de inmediato cuando el usuario minimice la app.
-     */
+
     @SuppressLint("SetTextI18n")
     private fun setupPrivacyOverlayView() {
         val container = LinearLayout(this).apply {
@@ -72,7 +68,7 @@ class HomeActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setBackgroundColor(AndroidColor.BLACK)
             fitsSystemWindows = false // Permite cubrir el 100% de la pantalla (incluyendo la barra de estado y de navegación)
-            elevation = 9999f         // Máxima elevación Z para dibujarse por encima de Toolbars y contenido Compose en Android 14+
+            elevation = 9999f         //elevación Z para dibujarse por encima de Toolbars y contenido Compose en Android 14+
 
             val logo = ImageView(this@HomeActivity).apply {
                 setImageResource(R.drawable.ic_logo_sure)
@@ -116,9 +112,6 @@ class HomeActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-
-        // Se usa View.INVISIBLE en lugar de GONE para mantener la vista pre-medida en memoria
-        // y evitar retardos al tomar la captura de pantalla para la multitarea (Recientes).
         container.visibility = View.INVISIBLE
         (window.decorView as ViewGroup).addView(container, params)
         privacyOverlayView = container
@@ -126,30 +119,16 @@ class HomeActivity : ComponentActivity() {
 
     private fun Int.dpToPx(): Int = (this * resources.displayMetrics.density).toInt()
 
-    /**
-     * Indica si la actividad está abriendo una pantalla o cuadro de diálogo del sistema (ej. Solicitud de Permisos).
-     * Esto evita que la pantalla de privacidad se active erróneamente cuando el usuario interactúa con diálogos del sistema.
-     */
     private var isLaunchingChildActivity = false
 
-    /**
-     * Intercepta el inicio de cualquier actividad o diálogo del sistema (como los diálogos de permisos).
-     * Marca `isLaunchingChildActivity = true` para diferenciar una salida legítima al menú Home/Multitarea
-     * de una solicitud interna de permisos o navegación.
-     */
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun startActivityForResult(intent: android.content.Intent, requestCode: Int, options: Bundle?) {
         isLaunchingChildActivity = true
         super.startActivityForResult(intent, requestCode, options)
     }
 
-    /**
-     * Se ejecuta cuando Android detecta que el usuario está minimizando la app o abriendo la multitarea (Recientes).
-     * Se dispara JUSTO A TIEMPO antes de que el sistema operativo capture la miniatura de la pantalla.
-     */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // Si el usuario se fue a la multitarea/Home (y NO fue porque se abrió un diálogo de permisos)
         if (!isLaunchingChildActivity) {
             privacyOverlayView?.apply {
                 elevation = 9999f
@@ -160,10 +139,6 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Se ejecuta cuando el usuario regresa a la aplicación.
-     * Oculta la vista de privacidad y resetea las banderas de control.
-     */
     override fun onResume() {
         super.onResume()
         isLaunchingChildActivity = false

@@ -30,7 +30,7 @@ fun AdvancedDetectorsListScreen(
     Scaffold(
         topBar = {
             TopBarBack(
-                title = "Detectores Avanzados (Hacking Ético)",
+                title = "Detectores Avanzados(HÉ)",
                 openClick = onBack
             )
         }
@@ -41,7 +41,7 @@ fun AdvancedDetectorsListScreen(
                 .background(Color.White)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = "Escáneres de Seguridad de Nivel Avanzado",
@@ -88,9 +88,15 @@ fun AdvancedDetectorsListScreen(
             }
 
             TayCardItemNext(
-                text = "Auditoría de Vulnerabilidades de Apps (OWASP)"
+                text = "Auditoría de Vulnerabilidades de Apps (OWASP - Lote)"
             ) {
                 navController.navigate(DestinationsMain.AppVulnerabilityScannerScreen)
+            }
+
+            TayCardItemNext(
+                text = "Analizador Personalizado de Apps (Auditoría Individual)"
+            ) {
+                navController.navigate(DestinationsMain.CustomAppAnalyzerScreen)
             }
         }
     }

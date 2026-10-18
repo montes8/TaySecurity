@@ -243,6 +243,24 @@ fun NavigationHostMain(
 
         composable<DestinationsMain.AppVulnerabilityScannerScreen> {
             com.tay.taysecurity.android.ui.home.extra.advanced.AppVulnerabilityScannerScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToCustomAnalyzer = { navController.navigate(DestinationsMain.CustomAppAnalyzerScreen) }
+            )
+        }
+
+        composable<DestinationsMain.CustomAppAnalyzerScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.CustomAppAnalyzerScreen(
+                onBack = { navController.popBackStack() },
+                onAppSelected = { pkgName ->
+                    navController.navigate(DestinationsMain.SingleAppAnalyzerDetailScreen(pkgName))
+                }
+            )
+        }
+
+        composable<DestinationsMain.SingleAppAnalyzerDetailScreen> { backStackEntry ->
+            val args = backStackEntry.toRoute<DestinationsMain.SingleAppAnalyzerDetailScreen>()
+            com.tay.taysecurity.android.ui.home.extra.advanced.SingleAppAnalyzerDetailScreen(
+                packageName = args.packageName,
                 onBack = { navController.popBackStack() }
             )
         }
@@ -350,6 +368,8 @@ sealed interface DestinationsMain {
     @Serializable data object FridaDetectorScreen : DestinationsMain
     @Serializable data object RiskAppsDetectorScreen : DestinationsMain
     @Serializable data object AppVulnerabilityScannerScreen : DestinationsMain
+    @Serializable data object CustomAppAnalyzerScreen : DestinationsMain
+    @Serializable data class SingleAppAnalyzerDetailScreen(val packageName: String) : DestinationsMain
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
     @Serializable data class NetworkDetailScreen(
         val ssid: String,
