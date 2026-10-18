@@ -9,35 +9,9 @@
     <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="eb9b0720-e874-4592-8766-bb763e1b95f1" name="Changes" comment="add sure v3">
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/AdvancedDetectorsListScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/FridaDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/ImsiCatcherDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/KeyboardDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/PortScannerDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/RiskAppsDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/SslProxyDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/config/DetectorsListScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/BleTrackerDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/CameraDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/FakeGpsDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/NetworkDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/OverlayDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/SimDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/detectors/WifiDetectorScreen.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/service/ElevatorSensorDetector.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/service/NetworkSecurityService.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/service/SecurityDetectorService.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
+    <list default="true" id="eb9b0720-e874-4592-8766-bb763e1b95f1" name="Changes" comment="add sure v5">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/AndroidManifest.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/component/TayCardItem.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/component/TayCardItem.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/component/navigation/NavigationHost.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/component/navigation/NavigationHost.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/HomeActivity.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/HomeActivity.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/blocking/BlockingScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/blocking/BlockingScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/ExtraScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/ExtraScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/PrivacyStatusScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/hadware/PrivacyStatusScreen.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/SecurityHelpListScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/protection/SecurityHelpListScreen.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/AppVulnerabilityScannerScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/androidApp/src/main/java/com/tay/taysecurity/android/ui/home/extra/advanced/AppVulnerabilityScannerScreen.kt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -539,7 +513,23 @@
       <option name="project" value="LOCAL" />
       <updated>1792256091706</updated>
     </task>
-    <option name="localTasksCounter" value="16" />
+    <task id="LOCAL-00016" summary="add sure v4">
+      <option name="closed" value="true" />
+      <created>1792285428777</created>
+      <option name="number" value="00016" />
+      <option name="presentableId" value="LOCAL-00016" />
+      <option name="project" value="LOCAL" />
+      <updated>1792285428777</updated>
+    </task>
+    <task id="LOCAL-00017" summary="add sure v5">
+      <option name="closed" value="true" />
+      <created>1792288478079</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1792288478079</updated>
+    </task>
+    <option name="localTasksCounter" value="18" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -556,19 +546,21 @@
     <MESSAGE value="add sure" />
     <MESSAGE value="add sure v2" />
     <MESSAGE value="add sure v3" />
-    <option name="LAST_COMMIT_MESSAGE" value="add sure v3" />
+    <MESSAGE value="add sure v4" />
+    <MESSAGE value="add sure v5" />
+    <option name="LAST_COMMIT_MESSAGE" value="add sure v5" />
   </component>
   <component name="play_dynamic_filters_status">
     <option name="appIdToCheckInfo">
       <map>
         <entry key="com.tay.taysecurity.android">
           <value>
-            <CheckInfo lastCheckTimestamp="1792180484108" />
+            <CheckInfo lastCheckTimestamp="1792285434016" />
           </value>
         </entry>
         <entry key="com.tay.taysecurity.android.test">
           <value>
-            <CheckInfo lastCheckTimestamp="1792180484107" />
+            <CheckInfo lastCheckTimestamp="1792285434017" />
           </value>
         </entry>
       </map>
