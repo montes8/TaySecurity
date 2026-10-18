@@ -1,5 +1,28 @@
 # Proguard rules for TaySecurity Release
 
+# Keep all TaySecurity package classes, models, services, activities, and viewmodels
+-keep class com.tay.taysecurity.** { *; }
+-keepclassmembers class com.tay.taysecurity.** { *; }
+
+# Keep Kotlinx Serialization (used by Navigation Compose / DestinationsMain routes)
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable *;
+}
+-keepclassmembers class * {
+    *** Companion;
+}
+-keepclassmembers class * {
+    *** serializer(...);
+}
+-keep class kotlinx.serialization.** { *; }
+
+# Keep Android System Components
+-keep class * extends android.telecom.InCallService { *; }
+-keep class * extends android.app.Service { *; }
+-keep class * extends android.content.BroadcastReceiver { *; }
+-keep class * extends android.app.Activity { *; }
+
 # SQLite & SQLDelight
 -dontwarn org.sqlite.**
 -dontwarn java.sql.**

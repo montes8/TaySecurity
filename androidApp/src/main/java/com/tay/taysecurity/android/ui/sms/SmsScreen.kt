@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -44,6 +44,7 @@ import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
@@ -60,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.model.SmsThreadModel
+import com.tay.taysecurity.android.utils.tayToast
 import com.tay.taysecurity.android.utils.validateSmsPredeterminate
 import java.util.Date
 
@@ -90,6 +93,7 @@ fun SmsScreen(
     var isDefaultSmsApp by remember { mutableStateOf(context.validateSmsPredeterminate()) }
     var showNewSmsDialog by remember { mutableStateOf(false) }
     var activeChatThread by remember { mutableStateOf<SmsThreadModel?>(null) }
+    var threadToDelete by remember { mutableStateOf<SmsThreadModel?>(null) }
 
     var hasSmsPermission by remember {
         mutableStateOf(
@@ -140,6 +144,13 @@ fun SmsScreen(
                     Manifest.permission.SEND_SMS
                 )
             )
+        }
+    }
+
+    LaunchedEffect(statusMessage) {
+        statusMessage?.let { msg ->
+            context.tayToast(msg)
+            viewModel.clearStatusMessage()
         }
     }
 
@@ -236,7 +247,7 @@ fun SmsScreen(
                                 fontSize = 12.sp
                             )
                             Text(
-                                text = "Establece TaySecurity como app predeterminada para silenciar SMS desconocidos y enviar mensajes.",
+                                text = "Establece TaySecurity como app predeterminada para eliminar, filtrar y enviar SMS.",
                                 color = Color.Gray,
                                 fontSize = 11.sp
                             )
@@ -293,37 +304,6 @@ fun SmsScreen(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text("Permitir", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            if (statusMessage != null) {
-                Card(
-                    backgroundColor = Color.Black,
-                    border = BorderStroke(1.dp, Color.Magenta),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = statusMessage!!,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = { viewModel.clearStatusMessage() },
-                            colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text("OK", color = Color.White, fontSize = 11.sp)
                         }
                     }
                 }
@@ -400,6 +380,9 @@ fun SmsScreen(
                                     onClick = {
                                         activeChatThread = thread
                                         viewModel.loadMessagesForThread(thread.threadId)
+                                    },
+                                    onDeleteClick = {
+                                        threadToDelete = thread
                                     }
                                 )
                             }
@@ -428,6 +411,51 @@ fun SmsScreen(
             onDismiss = { activeChatThread = null },
             onSend = { text ->
                 viewModel.sendSms(thread.address, text, thread.threadId)
+            },
+            onDeleteMessage = { msgId ->
+                viewModel.deleteMessage(msgId, thread.threadId)
+            }
+        )
+    }
+
+    if (threadToDelete != null) {
+        val targetThread = threadToDelete!!
+        AlertDialog(
+            onDismissRequest = { threadToDelete = null },
+            backgroundColor = Color.Black,
+            shape = RoundedCornerShape(12.dp),
+            title = {
+                Text("Eliminar Conversación", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            },
+            text = {
+                Text(
+                    "¿Está seguro de eliminar toda la conversación con '${targetThread.contactName}'?",
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val toDel = threadToDelete
+                        threadToDelete = null
+                        if (toDel != null) {
+                            viewModel.deleteThread(toDel.threadId)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta)
+                ) {
+                    Text("Eliminar", color = Color.White)
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { threadToDelete = null },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = Color.Black),
+                    border = BorderStroke(1.dp, Color.White)
+                ) {
+                    Text("Cancelar", color = Color.White)
+                }
             }
         )
     }
@@ -436,7 +464,8 @@ fun SmsScreen(
 @Composable
 fun SmsThreadCard(
     thread: SmsThreadModel,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     val dateStr = remember(thread.date) {
         if (thread.date > 0) {
@@ -497,12 +526,26 @@ fun SmsThreadCard(
                 }
             }
 
-            Text(
-                text = dateStr,
-                color = Color.White.copy(alpha = 0.5f),
-                fontSize = 10.sp,
-                modifier = Modifier.padding(start = 8.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = dateStr,
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+
+                IconButton(
+                    onClick = onDeleteClick,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Eliminar Conversación",
+                        tint = Color.Magenta,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -512,7 +555,8 @@ fun SmsChatDialog(
     thread: SmsThreadModel,
     messages: List<com.tay.taysecurity.android.model.SmsMessageModel>,
     onDismiss: () -> Unit,
-    onSend: (String) -> Unit
+    onSend: (String) -> Unit,
+    onDeleteMessage: (String) -> Unit
 ) {
     var replyText by remember { mutableStateOf("") }
 
@@ -544,7 +588,8 @@ fun SmsChatDialog(
                         val isOutgoing = msg.type == 2
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start
+                            horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
@@ -554,11 +599,26 @@ fun SmsChatDialog(
                                     )
                                     .padding(8.dp)
                             ) {
-                                Text(
-                                    text = msg.body,
-                                    color = Color.White,
-                                    fontSize = 12.sp
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = msg.body,
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    IconButton(
+                                        onClick = { onDeleteMessage(msg.id) },
+                                        modifier = Modifier.size(20.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Borrar mensaje",
+                                            tint = Color.White.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -634,6 +694,7 @@ fun NewSmsDialog(
                     value = number,
                     onValueChange = { number = it },
                     label = { Text("Número Destinatario") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     colors = TextFieldDefaults.outlinedTextFieldColors(
                         textColor = Color.White,
                         focusedBorderColor = Color.Magenta,

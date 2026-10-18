@@ -1,7 +1,6 @@
 package com.tay.taysecurity.android.ui.home.extra.detectors
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,7 @@ import com.tay.taysecurity.android.ui.home.extra.hadware.DetectorControlCard
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
 import com.tay.taysecurity.android.ui.home.service.SecurityDetectorService
 import com.tay.taysecurity.android.ui.home.service.updateSecurityDetectorService
+import com.tay.taysecurity.android.utils.isBluetoothAdapterEnabled
 import kotlinx.coroutines.delay
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
@@ -56,9 +56,7 @@ fun BleTrackerDetectorScreen(
 
     LaunchedEffect(Unit) {
         while (true) {
-            @Suppress("DEPRECATION")
-            val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
-            isBluetoothActive = bluetoothAdapter?.isEnabled == true
+            isBluetoothActive = context.isBluetoothAdapterEnabled()
             delay(2000)
         }
     }

@@ -6,6 +6,7 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import android.util.Log
+import com.tay.taysecurity.android.utils.getAllContactsMerged
 import com.tay.taysecurity.android.utils.manager.TaySureCall
 import com.tay.taysecurity.android.utils.uiTayViewCall
 import com.tay.taysecurity.android.utils.validNumberBlocking
@@ -66,11 +67,16 @@ class TaySureCallService : InCallService() {
 
         scope.launch {
             val dataShared = taySureUseCase?.getDataSecurity()
-            val listContact = blockingUseCase.getContactAll()
+            val contactsFromDb = blockingUseCase.getContactAll()
+            val mergedContacts = application.getAllContactsMerged()
+
+            val listContact = (TaySureCall.listContact + contactsFromDb + mergedContacts).distinctBy { contact ->
+                contact.phoneNumber.filter { it.isDigit() }
+            }
             val number = TaySureCall.taySureNumber
             val validNumber = validNumberBlocking(listContact, number)
 
-            Log.d(SECURITY_TAG, "Call added: $number, validNumber=$validNumber")
+            Log.d(SECURITY_TAG, "Call added: $number, isUnknown=$validNumber, contactsCount=${listContact.size}")
 
             if (dataShared?.blockingCallFull == true || (dataShared?.blockingCall == true && validNumber)) {
                 call.disconnect()

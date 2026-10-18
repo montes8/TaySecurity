@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.SimCard
@@ -65,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tay.taysecurity.android.component.TopBarBack
+import com.tay.taysecurity.android.utils.tayToast
 import com.tay.taysecurity.android.utils.validateCallPredeterminate
 import com.tay.taysecurity.model.ContactShared
 
@@ -93,6 +97,7 @@ fun ContactsScreen(
 
     var isDefaultDialer by remember { mutableStateOf(context.validateCallPredeterminate()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var contactToDelete by remember { mutableStateOf<ContactShared?>(null) }
 
     var hasContactsPermission by remember {
         mutableStateOf(
@@ -121,26 +126,40 @@ fun ContactsScreen(
         }
     }
 
+    LaunchedEffect(statusMessage) {
+        statusMessage?.let { msg ->
+            context.tayToast(msg)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    var pendingCallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
     val callRoleLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { _ ->
         isDefaultDialer = context.validateCallPredeterminate()
+        pendingCallAction?.invoke()
+        pendingCallAction = null
     }
 
-    fun requestDefaultDialer(onGranted: () -> Unit = {}) {
+    fun requestDefaultDialer(onGranted: () -> Unit) {
         if (context.validateCallPredeterminate()) {
             isDefaultDialer = true
             onGranted()
         } else {
+            pendingCallAction = onGranted
             val roleManager = context.getSystemService(RoleManager::class.java)
             if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER) && !roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
                 try {
                     callRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))
                 } catch (_: Exception) {
                     onGranted()
+                    pendingCallAction = null
                 }
             } else {
                 onGranted()
+                pendingCallAction = null
             }
         }
     }
@@ -238,7 +257,7 @@ fun ContactsScreen(
                             )
                         }
                         Button(
-                            onClick = { requestDefaultDialer() },
+                            onClick = { requestDefaultDialer {} },
                             colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta),
                             shape = RoundedCornerShape(6.dp)
                         ) {
@@ -294,37 +313,6 @@ fun ContactsScreen(
                 }
             }
 
-            if (statusMessage != null) {
-                Card(
-                    backgroundColor = Color.Black,
-                    border = BorderStroke(1.dp, Color.Magenta),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = statusMessage!!,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = { viewModel.clearStatusMessage() },
-                            colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text("OK", color = Color.White, fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-
             if (mainTabState == 0) {
                 Column(
                     modifier = Modifier
@@ -343,7 +331,8 @@ fun ContactsScreen(
                                         permissionLauncher.launch(
                                             arrayOf(
                                                 Manifest.permission.READ_CONTACTS,
-                                                Manifest.permission.WRITE_CONTACTS
+                                                Manifest.permission.WRITE_CONTACTS,
+                                                Manifest.permission.CALL_PHONE
                                             )
                                         )
                                     }
@@ -366,7 +355,8 @@ fun ContactsScreen(
                                         permissionLauncher.launch(
                                             arrayOf(
                                                 Manifest.permission.READ_CONTACTS,
-                                                Manifest.permission.WRITE_CONTACTS
+                                                Manifest.permission.WRITE_CONTACTS,
+                                                Manifest.permission.CALL_PHONE
                                             )
                                         )
                                     }
@@ -394,7 +384,8 @@ fun ContactsScreen(
                                     permissionLauncher.launch(
                                         arrayOf(
                                             Manifest.permission.READ_CONTACTS,
-                                            Manifest.permission.WRITE_CONTACTS
+                                            Manifest.permission.WRITE_CONTACTS,
+                                            Manifest.permission.CALL_PHONE
                                         )
                                     )
                                 } else {
@@ -445,6 +436,9 @@ fun ContactsScreen(
                                             requestDefaultDialer {
                                                 viewModel.initiateCall(contact.phoneNumber)
                                             }
+                                        },
+                                        onDeleteClick = {
+                                            contactToDelete = contact
                                         }
                                     )
                                 }
@@ -466,17 +460,71 @@ fun ContactsScreen(
         AddContactDialog(
             isSimAvailable = isSimAvailable,
             onDismiss = { showAddDialog = false },
-            onSave = { name, phone, saveToSim ->
+            onSave = { name, phone, target ->
                 showAddDialog = false
                 if (!hasContactsPermission) {
                     permissionLauncher.launch(
                         arrayOf(
                             Manifest.permission.READ_CONTACTS,
-                            Manifest.permission.WRITE_CONTACTS
+                            Manifest.permission.WRITE_CONTACTS,
+                            Manifest.permission.CALL_PHONE
                         )
                     )
                 } else {
-                    viewModel.addContact(name, phone, saveToSim)
+                    viewModel.addContact(name, phone, target)
+                }
+            }
+        )
+    }
+
+    if (contactToDelete != null) {
+        val contact = contactToDelete!!
+        val isSim = selectedTab == ContactSourceTab.SIM
+        AlertDialog(
+            onDismissRequest = { contactToDelete = null },
+            backgroundColor = Color.Black,
+            shape = RoundedCornerShape(12.dp),
+            title = {
+                Text("Eliminar Contacto", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            },
+            text = {
+                Text(
+                    "¿Está seguro de eliminar a '${contact.name}' de ${if (isSim) "la Tarjeta SIM" else "la Memoria del Teléfono"}?",
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val toDel = contactToDelete
+                        contactToDelete = null
+                        if (toDel != null) {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_CONTACTS,
+                                        Manifest.permission.WRITE_CONTACTS,
+                                        Manifest.permission.CALL_PHONE
+                                    )
+                                )
+                            } else {
+                                viewModel.deleteContact(toDel, isSim)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta)
+                ) {
+                    Text("Eliminar", color = Color.White)
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { contactToDelete = null },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = Color.Black),
+                    border = BorderStroke(1.dp, Color.White)
+                ) {
+                    Text("Cancelar", color = Color.White)
                 }
             }
         )
@@ -487,7 +535,8 @@ fun ContactsScreen(
 fun ContactItemCard(
     contact: ContactShared,
     isSim: Boolean,
-    onCallClick: () -> Unit
+    onCallClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     Card(
         backgroundColor = Color.Black,
@@ -537,13 +586,34 @@ fun ContactItemCard(
                 }
             }
 
-            IconButton(
-                onClick = onCallClick,
-                modifier = Modifier
-                    .background(Color.Magenta, CircleShape)
-                    .size(36.dp)
-            ) {
-                Icon(Icons.Default.Call, contentDescription = "Llamar", tint = Color.White, modifier = Modifier.size(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onDeleteClick,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Eliminar",
+                        tint = Color.Magenta,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onCallClick,
+                    modifier = Modifier
+                        .background(Color.Magenta, CircleShape)
+                        .size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = "Llamar",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -641,11 +711,11 @@ fun DialerSection(onCallNumber: (String) -> Unit) {
 fun AddContactDialog(
     isSimAvailable: Boolean,
     onDismiss: () -> Unit,
-    onSave: (name: String, phone: String, saveToSim: Boolean) -> Unit
+    onSave: (name: String, phone: String, target: ContactLocationTarget) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var saveToSim by remember { mutableStateOf(false) }
+    var selectedTarget by remember { mutableStateOf(ContactLocationTarget.DEVICE) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -674,6 +744,7 @@ fun AddContactDialog(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Teléfono") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     colors = TextFieldDefaults.outlinedTextFieldColors(
                         textColor = Color.White,
                         focusedBorderColor = Color.Magenta,
@@ -688,8 +759,8 @@ fun AddContactDialog(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
-                        selected = !saveToSim,
-                        onClick = { saveToSim = false },
+                        selected = selectedTarget == ContactLocationTarget.DEVICE,
+                        onClick = { selectedTarget = ContactLocationTarget.DEVICE },
                         colors = RadioButtonDefaults.colors(selectedColor = Color.Magenta, unselectedColor = Color.White)
                     )
                     Text("Memoria del Teléfono", color = Color.White, fontSize = 13.sp)
@@ -697,8 +768,8 @@ fun AddContactDialog(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
-                        selected = saveToSim,
-                        onClick = { if (isSimAvailable) saveToSim = true },
+                        selected = selectedTarget == ContactLocationTarget.SIM,
+                        onClick = { if (isSimAvailable) selectedTarget = ContactLocationTarget.SIM },
                         enabled = isSimAvailable,
                         colors = RadioButtonDefaults.colors(selectedColor = Color.Magenta, unselectedColor = Color.White)
                     )
@@ -708,11 +779,25 @@ fun AddContactDialog(
                         fontSize = 13.sp
                     )
                 }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = selectedTarget == ContactLocationTarget.BOTH,
+                        onClick = { if (isSimAvailable) selectedTarget = ContactLocationTarget.BOTH },
+                        enabled = isSimAvailable,
+                        colors = RadioButtonDefaults.colors(selectedColor = Color.Magenta, unselectedColor = Color.White)
+                    )
+                    Text(
+                        if (isSimAvailable) "En ambos (Teléfono y SIM)" else "En ambos (No disponible)",
+                        color = if (isSimAvailable) Color.White else Color.White.copy(alpha = 0.5f),
+                        fontSize = 13.sp
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(name, phone, saveToSim) },
+                onClick = { onSave(name, phone, selectedTarget) },
                 colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta)
             ) {
                 Text("Guardar", color = Color.White)

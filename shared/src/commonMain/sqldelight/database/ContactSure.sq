@@ -14,6 +14,13 @@ INTO contactEntity(
      name,number
 ) VALUES(?, ?);
 
+deleteContactByNumber:
+DELETE FROM contactEntity
+WHERE number = ?;
+
+deleteContactByNameAndNumber:
+DELETE FROM contactEntity
+WHERE name = ? AND number = ?;
 
 deleteContactAll:
 DELETE FROM contactEntity;

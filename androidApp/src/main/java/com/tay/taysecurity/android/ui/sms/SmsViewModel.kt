@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tay.taysecurity.android.model.SmsMessageModel
 import com.tay.taysecurity.android.model.SmsThreadModel
+import com.tay.taysecurity.android.utils.deleteSmsMessage
+import com.tay.taysecurity.android.utils.deleteSmsThread
 import com.tay.taysecurity.android.utils.loadSmsMessagesForThread
 import com.tay.taysecurity.android.utils.loadSmsThreads
 import com.tay.taysecurity.android.utils.sendSmsMessage
@@ -88,6 +90,31 @@ class SmsViewModel @Inject constructor(
                 refreshSms()
             } else {
                 _statusMessage.value = "No se pudo enviar el mensaje. Verifique los permisos o si la app es predeterminada."
+            }
+        }
+    }
+
+    fun deleteThread(threadId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val success = application.deleteSmsThread(threadId)
+            if (success) {
+                _statusMessage.value = "Conversación eliminada."
+                refreshSms()
+            } else {
+                _statusMessage.value = "No se pudo eliminar la conversación. Asegúrese de que TaySecurity sea la app de SMS predeterminada."
+            }
+        }
+    }
+
+    fun deleteMessage(messageId: String, threadId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val success = application.deleteSmsMessage(messageId)
+            if (success) {
+                _statusMessage.value = "Mensaje eliminado."
+                loadMessagesForThread(threadId)
+                refreshSms()
+            } else {
+                _statusMessage.value = "No se pudo eliminar el mensaje. Verifique si la app es predeterminada."
             }
         }
     }

@@ -7,7 +7,7 @@ import database.ContactEntity
 import database.ContactSureQueries
 
 
-class ContactDataBase(private val queries:ContactSureQueries = databaseDriverFactory().contactSureQueries)
+class ContactDataBase(private val queries: ContactSureQueries = databaseDriverFactory().contactSureQueries)
     : IContactDataBase {
 
     override suspend fun insertContact(user: ContactShared): Boolean {
@@ -17,6 +17,10 @@ class ContactDataBase(private val queries:ContactSureQueries = databaseDriverFac
 
     override suspend fun getContactAll(): List<ContactShared> {
         return queries.selectAllContact().executeAsList().toListContact()
+    }
+
+    override suspend fun deleteContactByNumber(number: String) {
+        queries.deleteContactByNumber(number)
     }
 
     override suspend fun deleteContactAll() {

@@ -11,6 +11,8 @@ import android.telecom.TelecomManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tay.taysecurity.android.utils.deleteContactFromDevice
+import com.tay.taysecurity.android.utils.deleteContactFromSim
 import com.tay.taysecurity.android.utils.isSimCardAvailable
 import com.tay.taysecurity.android.utils.loadContactUser
 import com.tay.taysecurity.android.utils.loadSimContacts
@@ -28,6 +30,10 @@ import javax.inject.Inject
 
 enum class ContactSourceTab {
     DEVICE, SIM
+}
+
+enum class ContactLocationTarget {
+    DEVICE, SIM, BOTH
 }
 
 @HiltViewModel
@@ -82,24 +88,49 @@ class ContactsViewModel @Inject constructor(
         }
     }
 
-    fun addContact(name: String, phone: String, saveToSim: Boolean) {
+    fun addContact(name: String, phone: String, target: ContactLocationTarget) {
         if (name.isBlank() || phone.isBlank()) {
             _statusMessage.value = "Por favor ingrese un nombre y número válido."
             return
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val success = if (saveToSim) {
-                context.saveContactToSim(name, phone)
+            when (target) {
+                ContactLocationTarget.DEVICE -> {
+                    val success = context.saveContactToDevice(name, phone)
+                    _statusMessage.value = if (success) "Contacto guardado en el Teléfono." else "No se pudo guardar en el Teléfono. Verifique permisos."
+                }
+                ContactLocationTarget.SIM -> {
+                    val success = context.saveContactToSim(name, phone)
+                    _statusMessage.value = if (success) "Contacto guardado en la Tarjeta SIM." else "No se pudo guardar en la SIM. Verifique la tarjeta SIM."
+                }
+                ContactLocationTarget.BOTH -> {
+                    val devSuccess = context.saveContactToDevice(name, phone)
+                    val simSuccess = if (context.isSimCardAvailable()) context.saveContactToSim(name, phone) else false
+                    _statusMessage.value = if (devSuccess || simSuccess) {
+                        "Contacto guardado en ${if (devSuccess && simSuccess) "Teléfono y Tarjeta SIM" else if (devSuccess) "Teléfono" else "Tarjeta SIM"}."
+                    } else {
+                        "No se pudo guardar el contacto en las ubicaciones seleccionadas."
+                    }
+                }
+            }
+            refreshAll()
+        }
+    }
+
+    fun deleteContact(contact: ContactShared, isSim: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val success = if (isSim) {
+                context.deleteContactFromSim(contact.name, contact.phoneNumber)
             } else {
-                context.saveContactToDevice(name, phone)
+                context.deleteContactFromDevice(contact.name, contact.phoneNumber)
             }
 
             if (success) {
-                _statusMessage.value = "Contacto agregado exitosamente en ${if (saveToSim) "SIM / Chip" else "Teléfono"}."
+                _statusMessage.value = "Contacto '${contact.name}' eliminado exitosamente."
                 refreshAll()
             } else {
-                _statusMessage.value = "No se pudo guardar el contacto en ${if (saveToSim) "SIM / Chip" else "Teléfono"}. Verifique los permisos o disponibilidad del almacenamiento."
+                _statusMessage.value = "No se pudo eliminar el contacto. Verifique permisos o la ubicación del contacto."
             }
         }
     }

@@ -6,6 +6,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
 import android.app.role.RoleManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Context.TELECOM_SERVICE
@@ -120,17 +122,31 @@ fun Application.loadContactUser(): List<ContactShared> {
 }
 
 
-fun validNumberBlocking(list :List<ContactShared>, numberCall:String):Boolean{
-    val incomingCall = numberCall.filter{it.isDigit()}.trim()
-    val incomingLengthCall = incomingCall.length
-    list.forEach { contact ->
-      val currentNumber = contact.phoneNumber.filter {it.isDigit()}.trim()
-        val currentLengthNumber = currentNumber.length
-        if (currentLengthNumber >= incomingLengthCall){
-            val numberBlocking = currentNumber.substring(currentLengthNumber - incomingLengthCall,currentLengthNumber) == incomingCall.substring(0,incomingLengthCall)
-            if (numberBlocking) return false
+fun validNumberBlocking(list: List<ContactShared>, numberCall: String): Boolean {
+    val cleanIncoming = numberCall.filter { it.isDigit() }.trim()
+    if (cleanIncoming.isEmpty()) return false
+
+    for (contact in list) {
+        val cleanContact = contact.phoneNumber.filter { it.isDigit() }.trim()
+        if (cleanContact.isEmpty()) continue
+
+        if (cleanIncoming == cleanContact) {
+            return false
+        }
+
+        if (cleanIncoming.endsWith(cleanContact) || cleanContact.endsWith(cleanIncoming)) {
+            return false
+        }
+
+        if (cleanIncoming.length >= 7 && cleanContact.length >= 7) {
+            val incomingLast7 = cleanIncoming.takeLast(7)
+            val contactLast7 = cleanContact.takeLast(7)
+            if (incomingLast7 == contactLast7) {
+                return false
+            }
         }
     }
+
     return true
 }
 
@@ -247,43 +263,88 @@ fun Context.isSimCardAvailable(): Boolean {
     return tm?.simState == android.telephony.TelephonyManager.SIM_STATE_READY
 }
 
+@SuppressLint("MissingPermission")
+private fun Context.getSimUris(): List<String> {
+    val uris = mutableListOf("content://icc/adn", "content://sim/adn")
+    try {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            val sm = getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? android.telephony.SubscriptionManager
+            sm?.activeSubscriptionInfoList?.forEach { subInfo ->
+                val subId = subInfo.subscriptionId
+                uris.add("content://icc/adn/subId/$subId")
+                uris.add("content://sim/adn/subId/$subId")
+            }
+        }
+    } catch (_: SecurityException) {
+    } catch (_: Exception) {}
+    for (i in 1..4) {
+        val subUri1 = "content://icc/adn/subId/$i"
+        val subUri2 = "content://sim/adn/subId/$i"
+        if (!uris.contains(subUri1)) uris.add(subUri1)
+        if (!uris.contains(subUri2)) uris.add(subUri2)
+    }
+    return uris
+}
+
 fun Application.loadSimContacts(): List<ContactShared> {
     if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
         Log.w("loadSimContacts", "READ_CONTACTS permission not granted")
         return emptyList()
     }
     val simContacts = ArrayList<ContactShared>()
-    val simUris = arrayOf("content://icc/adn", "content://sim/adn")
+    val simUris = getSimUris()
 
     for (uriStr in simUris) {
         try {
             val cursor = contentResolver.query(
                 Uri.parse(uriStr),
-                arrayOf("name", "number", "tag"),
+                null,
                 null,
                 null,
                 null
             )
             if (cursor != null && cursor.moveToFirst()) {
+                val nameIdx = when {
+                    cursor.getColumnIndex("name") != -1 -> cursor.getColumnIndex("name")
+                    cursor.getColumnIndex("tag") != -1 -> cursor.getColumnIndex("tag")
+                    cursor.getColumnIndex("display_name") != -1 -> cursor.getColumnIndex("display_name")
+                    else -> -1
+                }
+                val numberIdx = when {
+                    cursor.getColumnIndex("number") != -1 -> cursor.getColumnIndex("number")
+                    cursor.getColumnIndex("phone") != -1 -> cursor.getColumnIndex("phone")
+                    else -> -1
+                }
+
                 do {
-                    val nameIdx = if (cursor.getColumnIndex("name") != -1) cursor.getColumnIndex("name") else cursor.getColumnIndex("tag")
-                    val numberIdx = cursor.getColumnIndex("number")
-                    if (numberIdx != -1) {
-                        val name = if (nameIdx != -1) cursor.getString(nameIdx) ?: "Contacto SIM" else "Contacto SIM"
-                        val number = cursor.getString(numberIdx) ?: ""
-                        if (number.isNotBlank()) {
-                            simContacts.add(ContactShared(name = name.trim(), phoneNumber = number.trim()))
+                    val rawName = if (nameIdx != -1) cursor.getString(nameIdx) else null
+                    val rawNumber = if (numberIdx != -1) cursor.getString(numberIdx) else null
+                    val name = rawName?.trim()?.ifBlank { "Contacto SIM" } ?: "Contacto SIM"
+                    val number = rawNumber?.trim() ?: ""
+
+                    if (number.isNotBlank()) {
+                        val contact = ContactShared(name = name, phoneNumber = number)
+                        if (simContacts.none { it.phoneNumber == contact.phoneNumber }) {
+                            simContacts.add(contact)
                         }
                     }
                 } while (cursor.moveToNext())
                 cursor.close()
-                if (simContacts.isNotEmpty()) break
             }
         } catch (e: Exception) {
-            Log.e("loadSimContacts", "Error reading SIM contacts", e)
+            Log.e("loadSimContacts", "Error reading SIM contacts from $uriStr", e)
         }
     }
     return simContacts
+}
+
+fun Application.getAllContactsMerged(): List<ContactShared> {
+    val deviceContacts = loadContactUser()
+    val simContacts = if (isSimCardAvailable()) loadSimContacts() else emptyList()
+    return (deviceContacts + simContacts).distinctBy { contact ->
+        contact.phoneNumber.filter { it.isDigit() }
+    }
 }
 
 fun Context.saveContactToDevice(name: String, phone: String): Boolean {
@@ -332,7 +393,7 @@ fun Context.saveContactToSim(name: String, phone: String): Boolean {
         Log.w("saveContactToSim", "WRITE_CONTACTS permission not granted")
         return false
     }
-    val simUris = arrayOf("content://icc/adn", "content://sim/adn")
+    val simUris = getSimUris()
     for (uriStr in simUris) {
         try {
             val values = ContentValues().apply {
@@ -342,10 +403,185 @@ fun Context.saveContactToSim(name: String, phone: String): Boolean {
             val newUri = contentResolver.insert(Uri.parse(uriStr), values)
             if (newUri != null) return true
         } catch (e: Exception) {
-            Log.e("saveContactToSim", "Error saving contact to SIM", e)
+            Log.e("saveContactToSim", "Error saving contact to SIM ($uriStr)", e)
         }
     }
     return false
+}
+
+fun Context.deleteContactFromDevice(name: String, phoneNumber: String): Boolean {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+        Log.w("deleteContactFromDevice", "WRITE_CONTACTS permission not granted")
+        return false
+    }
+    return try {
+        val cleanPhone = phoneNumber.filter { it.isDigit() }
+        val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+            ContactsContract.CommonDataKinds.Phone.RAW_CONTACT_ID,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+        )
+        val cursor = contentResolver.query(uri, projection, null, null, null)
+        var deletedCount = 0
+
+        if (cursor?.moveToFirst() == true) {
+            val contactIdIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+            val rawIdIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.RAW_CONTACT_ID)
+            val numberIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+
+            do {
+                val contactId = if (contactIdIdx != -1) cursor.getString(contactIdIdx) else null
+                val rawContactId = if (rawIdIdx != -1) cursor.getString(rawIdIdx) else null
+                val phone = if (numberIdx != -1) cursor.getString(numberIdx)?.filter { it.isDigit() } ?: "" else ""
+                val dispName = if (nameIdx != -1) cursor.getString(nameIdx) ?: "" else ""
+
+                val matchesNumber = cleanPhone.isNotEmpty() && phone.isNotEmpty() && (cleanPhone.endsWith(phone) || phone.endsWith(cleanPhone))
+                val matchesName = name.isNotBlank() && dispName.equals(name, ignoreCase = true)
+
+                if (matchesNumber || matchesName) {
+                    if (!contactId.isNullOrBlank()) {
+                        val deleteUri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI, contactId)
+                        val count = contentResolver.delete(deleteUri, null, null)
+                        if (count > 0) deletedCount += count
+                    }
+                    if (!rawContactId.isNullOrBlank()) {
+                        contentResolver.delete(
+                            ContactsContract.RawContacts.CONTENT_URI,
+                            "${ContactsContract.RawContacts._ID} = ?",
+                            arrayOf(rawContactId)
+                        )
+                        deletedCount++
+                    }
+                }
+            } while (cursor.moveToNext())
+            cursor.close()
+        }
+        deletedCount > 0
+    } catch (e: Exception) {
+        Log.e("deleteContactFromDevice", "Error deleting contact from device", e)
+        false
+    }
+}
+
+fun Context.deleteContactFromSim(name: String, phoneNumber: String): Boolean {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+        Log.w("deleteContactFromSim", "WRITE_CONTACTS permission not granted")
+        return false
+    }
+    val cleanTargetPhone = phoneNumber.filter { it.isDigit() }
+    val simUris = getSimUris()
+    var deleted = false
+
+    for (uriStr in simUris) {
+        try {
+            val uri = Uri.parse(uriStr)
+            val cursor = contentResolver.query(uri, null, null, null, null)
+            if (cursor != null && cursor.moveToFirst()) {
+                val nameIdx = when {
+                    cursor.getColumnIndex("name") != -1 -> cursor.getColumnIndex("name")
+                    cursor.getColumnIndex("tag") != -1 -> cursor.getColumnIndex("tag")
+                    cursor.getColumnIndex("display_name") != -1 -> cursor.getColumnIndex("display_name")
+                    else -> -1
+                }
+                val numberIdx = when {
+                    cursor.getColumnIndex("number") != -1 -> cursor.getColumnIndex("number")
+                    cursor.getColumnIndex("phone") != -1 -> cursor.getColumnIndex("phone")
+                    else -> -1
+                }
+                val idIdx = when {
+                    cursor.getColumnIndex("_id") != -1 -> cursor.getColumnIndex("_id")
+                    cursor.getColumnIndex("index") != -1 -> cursor.getColumnIndex("index")
+                    else -> -1
+                }
+
+                do {
+                    val simTag = if (nameIdx != -1) cursor.getString(nameIdx) ?: "" else ""
+                    val simNum = if (numberIdx != -1) cursor.getString(numberIdx) ?: "" else ""
+                    val cleanSimNum = simNum.filter { it.isDigit() }
+
+                    val matchesNum = cleanTargetPhone.isNotEmpty() && cleanSimNum.isNotEmpty() &&
+                            (cleanTargetPhone.endsWith(cleanSimNum) || cleanSimNum.endsWith(cleanTargetPhone))
+                    val matchesTag = name.isNotBlank() && name != "Contacto SIM" && simTag.contains(name, ignoreCase = true)
+
+                    if (matchesNum || matchesTag) {
+                        var count = 0
+
+                        try {
+                            val where = "tag='${simTag.replace("'", "''")}' AND number='${simNum.replace("'", "''")}'"
+                            count = contentResolver.delete(uri, where, null)
+                        } catch (_: Exception) {}
+
+                        if (count <= 0) {
+                            try {
+                                val where = "tag = '${simTag.replace("'", "''")}' AND number = '${simNum.replace("'", "''")}'"
+                                count = contentResolver.delete(uri, where, null)
+                            } catch (_: Exception) {}
+                        }
+
+                        if (count <= 0 && simNum.isNotBlank()) {
+                            try {
+                                count = contentResolver.delete(uri, "number='${simNum.replace("'", "''")}'", null)
+                            } catch (_: Exception) {}
+                        }
+
+                        if (count <= 0 && simTag.isNotBlank()) {
+                            try {
+                                count = contentResolver.delete(uri, "tag='${simTag.replace("'", "''")}'", null)
+                            } catch (_: Exception) {}
+                        }
+
+                        if (count <= 0 && phoneNumber.isNotBlank()) {
+                            try {
+                                count = contentResolver.delete(uri, "number='${phoneNumber.replace("'", "''")}'", null)
+                            } catch (_: Exception) {}
+                        }
+
+                        if (count <= 0 && cleanTargetPhone.isNotBlank()) {
+                            try {
+                                count = contentResolver.delete(uri, "number='$cleanTargetPhone'", null)
+                            } catch (_: Exception) {}
+                        }
+
+                        if (count <= 0) {
+                            try {
+                                count = contentResolver.delete(uri, "tag=? AND number=?", arrayOf(simTag, simNum))
+                            } catch (_: Exception) {}
+                        }
+
+                        if (count <= 0 && idIdx != -1) {
+                            val recordId = cursor.getString(idIdx)
+                            if (!recordId.isNullOrBlank()) {
+                                try {
+                                    count = contentResolver.delete(Uri.withAppendedPath(uri, recordId), null, null)
+                                } catch (_: Exception) {}
+                                if (count <= 0) {
+                                    try {
+                                        count = contentResolver.delete(uri, "_id=?", arrayOf(recordId))
+                                    } catch (_: Exception) {}
+                                }
+                            }
+                        }
+
+                        if (count > 0) {
+                            deleted = true
+                            break
+                        }
+                    }
+                } while (cursor.moveToNext())
+                cursor.close()
+            }
+            if (deleted) break
+        } catch (e: Exception) {
+            Log.e("deleteContactFromSim", "Error deleting SIM contact from $uriStr", e)
+        }
+    }
+
+    val devDeleted = deleteContactFromDevice(name, phoneNumber)
+
+    return deleted || devDeleted
 }
 
 fun Context.loadSmsThreads(): List<SmsThreadModel> {
@@ -501,6 +737,50 @@ fun Context.sendSmsMessage(destinationAddress: String, text: String): Boolean {
         true
     } catch (e: Exception) {
         Log.e("sendSmsMessage", "Error sending SMS", e)
+        false
+    }
+}
+
+fun Context.deleteSmsThread(threadId: String): Boolean {
+    if (threadId.isBlank()) return false
+    return try {
+        val uri = Uri.parse("content://sms")
+        val count = contentResolver.delete(uri, "thread_id = ?", arrayOf(threadId))
+        count > 0
+    } catch (e: Exception) {
+        Log.e("deleteSmsThread", "Error deleting SMS thread", e)
+        false
+    }
+}
+
+fun Context.deleteSmsMessage(messageId: String): Boolean {
+    if (messageId.isBlank()) return false
+    return try {
+        val uri = Uri.parse("content://sms/$messageId")
+        val count = contentResolver.delete(uri, null, null)
+        count > 0
+    } catch (e: Exception) {
+        Log.e("deleteSmsMessage", "Error deleting SMS message", e)
+        false
+    }
+}
+
+fun Context.isBluetoothAdapterEnabled(): Boolean {
+    return try {
+        val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH) == PackageManager.PERMISSION_GRANTED
+        }
+
+        if (!hasPermission) return false
+
+        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val bluetoothAdapter = bluetoothManager?.adapter ?: BluetoothAdapter.getDefaultAdapter()
+        bluetoothAdapter?.isEnabled == true
+    } catch (_: SecurityException) {
+        false
+    } catch (_: Exception) {
         false
     }
 }

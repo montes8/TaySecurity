@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.tay.taysecurity.android.ui.BaseViewModel
-import com.tay.taysecurity.android.utils.loadContactUser
+import com.tay.taysecurity.android.utils.getAllContactsMerged
 import com.tay.taysecurity.android.utils.manager.TaySureCall
 import com.tay.taysecurity.model.SecurityShared
 import com.tay.taysecurity.usecases.BlockingUseCase
@@ -39,7 +39,7 @@ class BlockingViewModel @Inject constructor(
     private fun loadSecurity() {
         execute {
             val data = taySureUseCase.getDataSecurity() ?: SecurityShared()
-                uiState = uiState.copy(security = data)
+            uiState = uiState.copy(security = data)
         }
     }
 
@@ -75,8 +75,9 @@ class BlockingViewModel @Inject constructor(
         execute {
             try {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                    TaySureCall.listContact = context.loadContactUser()
-                    blockingUseCase.insertContactAll(TaySureCall.listContact)
+                    val merged = context.getAllContactsMerged()
+                    TaySureCall.listContact = merged
+                    blockingUseCase.insertContactAll(merged)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

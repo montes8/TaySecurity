@@ -3,7 +3,6 @@ package com.tay.taysecurity.android.ui.home.extra.hadware
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
-import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
@@ -76,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.home.service.NetworkSecurityService
+import com.tay.taysecurity.android.utils.isBluetoothAdapterEnabled
 import kotlinx.coroutines.delay
 import java.io.BufferedReader
 import java.io.File
@@ -202,8 +202,7 @@ fun PrivacyStatusScreen(
 
             isAdbEnabled = Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
 
-            val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
-            isBluetoothEnabled = bluetoothAdapter?.isEnabled == true
+            isBluetoothEnabled = context.isBluetoothAdapterEnabled()
 
             isUnknownSourcesEnabled = try {
                 context.packageManager.canRequestPackageInstalls()
