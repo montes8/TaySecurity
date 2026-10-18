@@ -52,45 +52,45 @@ fun AdvancedDetectorsListScreen(
             )
 
             TayCardItemNext(
-                text = "Detector de Falsas Torres Celulares (IMSI Catcher)",
-                subText = "Escanea parámetros de celdas celulares para detectar falsas torres y desvíos."
+                text = "Detector de Falsas Torres Celulares (IMSI Catcher)"
             ) {
                 navController.navigate(DestinationsMain.ImsiCatcherDetectorScreen)
             }
 
             TayCardItemNext(
-                text = "Detector de Certificados Raíz y Proxies (MitM)",
-                subText = "Detecta certificados CA falsos o proxies de intercepción de tráfico HTTPS."
+                text = "Detector de Certificados Raíz y Proxies (MitM)"
             ) {
                 navController.navigate(DestinationsMain.SslProxyDetectorScreen)
             }
 
             TayCardItemNext(
-                text = "Escáner de Puertos Abiertos (Anti-Backdoor)",
-                subText = "Escanea puertos de red en el teléfono para identificar conexiones o troyanos locales."
+                text = "Escáner de Puertos Abiertos (Anti-Backdoor)"
             ) {
                 navController.navigate(DestinationsMain.PortScannerDetectorScreen)
             }
 
             TayCardItemNext(
-                text = "Auditoría de Teclados Activos (Anti-Keylogger)",
-                subText = "Verifica si el teclado activo es oficial o un teclado no verificado recopilando datos."
+                text = "Auditoría de Teclados Activos (Anti-Keylogger)"
             ) {
                 navController.navigate(DestinationsMain.KeyboardDetectorScreen)
             }
 
             TayCardItemNext(
-                text = "Detección de Inyección en Memoria (Frida / Xposed)",
-                subText = "Inspecciona la memoria RAM en busca de herramientas de inyección en tiempo real."
+                text = "Detección de Inyección en Memoria (Frida / Xposed)"
             ) {
                 navController.navigate(DestinationsMain.FridaDetectorScreen)
             }
 
             TayCardItemNext(
-                text = "Escáner de Apps con Permisos de Alto Riesgo",
-                subText = "Identifica aplicaciones instaladas con combinaciones peligrosas de permisos."
+                text = "Escáner de Apps con Permisos de Alto Riesgo"
             ) {
                 navController.navigate(DestinationsMain.RiskAppsDetectorScreen)
+            }
+
+            TayCardItemNext(
+                text = "Auditoría de Vulnerabilidades de Apps (OWASP)"
+            ) {
+                navController.navigate(DestinationsMain.AppVulnerabilityScannerScreen)
             }
         }
     }

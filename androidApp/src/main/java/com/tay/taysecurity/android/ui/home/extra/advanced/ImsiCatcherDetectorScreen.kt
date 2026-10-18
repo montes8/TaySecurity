@@ -30,7 +30,6 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +109,11 @@ fun ImsiCatcherDetectorScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            HeaderDescriptionCard(
+                title = "¿Qué hace este detector?",
+                description = "Escanea parámetros de celdas celulares (Cell ID, LAC, encriptación) para identificar la presencia de falsas torres celulares (Stingrays) e intercepción de llamadas."
+            )
+
             Button(
                 onClick = { runScanner() },
                 enabled = !isScanning,
@@ -132,7 +136,7 @@ fun ImsiCatcherDetectorScreen(
                 color = Color.Magenta,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             StatusItemCard(
@@ -142,45 +146,43 @@ fun ImsiCatcherDetectorScreen(
                 description = scanResultDetails,
                 icon = Icons.Default.CellTower
             )
+        }
+    }
+}
 
-            Text(
-                text = "Información Técnica",
-                color = Color.Magenta,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                backgroundColor = Color(0xFF181818),
-                border = BorderStroke(1.dp, Color(0xFF333333)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = Color.Magenta,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "¿Qué es un IMSI Catcher / Stingray?",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Un IMSI Catcher actúa como una antena celular falsa para obligar a tu teléfono a conectarse a ella, desviar tus llamadas o interceptar SMS. Este escáner verifica la integridad de la celda.",
-                        color = Color.LightGray,
-                        fontSize = 12.sp
-                    )
-                }
+@Composable
+fun HeaderDescriptionCard(
+    title: String,
+    description: String
+) {
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        backgroundColor = Color(0xFF181818),
+        border = BorderStroke(1.dp, Color(0xFF333333)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = Color.Magenta,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = description,
+                color = Color.LightGray,
+                fontSize = 12.sp
+            )
         }
     }
 }

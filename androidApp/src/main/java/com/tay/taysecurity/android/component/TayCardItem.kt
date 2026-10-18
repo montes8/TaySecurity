@@ -101,7 +101,7 @@ fun TayCardItemSwitch(
 @Composable
 fun TayCardItemNext(
     text: String,
-    subText: String,
+    subText: String = "",
     tayClickItem: () -> Unit
 ) {
     Card(modifier = Modifier
@@ -118,13 +118,16 @@ fun TayCardItemNext(
                     fontWeight= FontWeight.Bold,
                     color = Color.White
                 )
-                Text(
-                    modifier = Modifier.padding( top = 2.dp),
-                    text = subText,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily(Font(R.font.gabi_regular)),
-                    color = Color.White
-                )
+                if(subText.isNotEmpty()){
+                    Text(
+                        modifier = Modifier.padding( top = 2.dp),
+                        text = subText,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily(Font(R.font.gabi_regular)),
+                        color = Color.White
+                    )
+                }
+
             }
 
             Image(modifier = Modifier.padding(end = 16.dp)

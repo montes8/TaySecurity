@@ -241,6 +241,12 @@ fun NavigationHostMain(
             )
         }
 
+        composable<DestinationsMain.AppVulnerabilityScannerScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.AppVulnerabilityScannerScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable<DestinationsMain.NetworkScreen> {
             NetworkScreen(
                 onNetworkClick = { network ->
@@ -343,6 +349,7 @@ sealed interface DestinationsMain {
     @Serializable data object KeyboardDetectorScreen : DestinationsMain
     @Serializable data object FridaDetectorScreen : DestinationsMain
     @Serializable data object RiskAppsDetectorScreen : DestinationsMain
+    @Serializable data object AppVulnerabilityScannerScreen : DestinationsMain
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
     @Serializable data class NetworkDetailScreen(
         val ssid: String,

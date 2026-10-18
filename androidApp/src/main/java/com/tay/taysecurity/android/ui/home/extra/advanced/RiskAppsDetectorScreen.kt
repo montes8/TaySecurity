@@ -1,6 +1,7 @@
 package com.tay.taysecurity.android.ui.home.extra.advanced
 
 import android.annotation.SuppressLint
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,7 +26,7 @@ import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +42,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+data class SuspiciousAppInfo(
+    val appName: String,
+    val packageName: String,
+    val reason: String,
+    val isSystemApp: Boolean
+)
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
@@ -56,18 +63,20 @@ fun RiskAppsDetectorScreen(
     var scanResultTitle by remember { mutableStateOf("Escáner de Permisos de Apps listo") }
     var scanResultDetails by remember { mutableStateOf("Presiona 'Escanear Permisos Peligrosos' para analizar la combinación de permisos de las apps instaladas.") }
     var isSafe by remember { mutableStateOf(true) }
+    var detectedAppsList by remember { mutableStateOf<List<SuspiciousAppInfo>>(emptyList()) }
 
     fun runScanner() {
         scope.launch {
             isScanning = true
+            detectedAppsList = emptyList()
             scanResultTitle = "Analizando aplicaciones instaladas..."
             scanResultDetails = "Comprobando combinaciones de permisos peligrosos (SMS + Internet + Overlay)..."
-            delay(2000)
+            kotlinx.coroutines.delay(2000)
 
             val pm = context.packageManager
             @Suppress("DEPRECATION")
             val packages = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
-            val suspiciousApps = mutableListOf<String>()
+            val suspiciousApps = mutableListOf<SuspiciousAppInfo>()
 
             for (pkg in packages) {
                 val requestedPermissions = pkg.requestedPermissions ?: continue
@@ -77,14 +86,24 @@ fun RiskAppsDetectorScreen(
 
                 if ((hasSms && hasOverlay) || (hasAccessibility && hasOverlay)) {
                     val appLabel = pkg.applicationInfo?.loadLabel(pm)?.toString() ?: pkg.packageName
-                    suspiciousApps.add(appLabel)
+                    val reason = if (hasSms) {
+                        "Permisos: Lectura de SMS + Pantalla Sobrepuesta (Overlay)"
+                    } else {
+                        "Permisos: Servicio de Accesibilidad + Pantalla Sobrepuesta"
+                    }
+                    val flags = pkg.applicationInfo?.flags ?: 0
+                    val isSystem = (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+
+                    suspiciousApps.add(SuspiciousAppInfo(appLabel, pkg.packageName, reason, isSystem))
                 }
             }
 
+            detectedAppsList = suspiciousApps
+
             if (suspiciousApps.isNotEmpty()) {
                 isSafe = false
-                scanResultTitle = "¡APPS SOSPECHOSAS ENCONTRADAS!"
-                scanResultDetails = "Se encontraron ${suspiciousApps.size} aplicaciones combinando permisos de alto riesgo (SMS/Accesibilidad + Overlay): ${suspiciousApps.take(3).joinToString(", ")}."
+                scanResultTitle = "¡${suspiciousApps.size} APPS SOSPECHOSAS ENCONTRADAS!"
+                scanResultDetails = "Se encontraron ${suspiciousApps.size} aplicaciones combinando permisos de alto riesgo (SMS/Accesibilidad + Overlay). Revisa el listado a continuación."
             } else {
                 isSafe = true
                 scanResultTitle = "Análisis de Apps Limpio"
@@ -110,6 +129,11 @@ fun RiskAppsDetectorScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            HeaderDescriptionCard(
+                title = "¿Qué hace este detector?",
+                description = "Analiza las aplicaciones instaladas evaluando combinaciones peligrosas de permisos (SMS, Accesibilidad, Overlays) utilizadas por troyanos bancarios."
+            )
+
             Button(
                 onClick = { runScanner() },
                 enabled = !isScanning,
@@ -132,7 +156,7 @@ fun RiskAppsDetectorScreen(
                 color = Color.Magenta,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             StatusItemCard(
@@ -143,42 +167,75 @@ fun RiskAppsDetectorScreen(
                 icon = Icons.Default.Apps
             )
 
-            Text(
-                text = "Información Técnica",
-                color = Color.Magenta,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+            if (detectedAppsList.isNotEmpty()) {
+                Text(
+                    text = "Aplicaciones Sospechosas Detectadas (${detectedAppsList.size})",
+                    color = Color.Magenta,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
 
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                backgroundColor = Color(0xFF181818),
-                border = BorderStroke(1.dp, Color(0xFF333333)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = Color.Magenta,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "¿Qué busca este escáner?",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
+                detectedAppsList.forEach { app ->
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        backgroundColor = Color(0xFF1E1212),
+                        border = BorderStroke(1.dp, Color(0xFFC62828)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFF5252),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = app.appName,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
+
+                                Card(
+                                    shape = RoundedCornerShape(12.dp),
+                                    backgroundColor = if (app.isSystemApp) Color(0xFF0288D1) else Color(0xFFE65100)
+                                ) {
+                                    Text(
+                                        text = if (app.isSystemApp) "Sistema" else "Usuario",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Paquete: ${app.packageName}",
+                                color = Color.Gray,
+                                fontSize = 11.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = app.reason,
+                                color = Color(0xFFFF8A80),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Los troyanos bancarios suelen combinar el permiso de leer SMS (códigos de banco) con el permiso de dibujar sobre otras apps para mostrar pantallas falsas.",
-                        color = Color.LightGray,
-                        fontSize = 12.sp
-                    )
                 }
             }
         }
