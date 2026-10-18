@@ -18,6 +18,16 @@ import com.tay.taysecurity.android.security.SecureDestination
 import com.tay.taysecurity.android.ui.home.ScreenHome
 import com.tay.taysecurity.android.ui.home.blocking.BlockingScreen
 import com.tay.taysecurity.android.ui.home.extra.ExtraScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.app.AppVulnerabilityScannerScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.app.SingleAppAnalyzerDetailScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.CustomAppAnalyzerScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.FridaDetectorScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.ImsiCatcherDetectorScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.KeyboardDetectorScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.PortScannerDetectorScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.RiskAppsDetectorScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.SslProxyDetectorScreen
+import com.tay.taysecurity.android.ui.home.extra.advanced.list.AdvancedDetectorsListScreen
 import com.tay.taysecurity.android.ui.home.extra.hadware.PrivacyStatusScreen
 import com.tay.taysecurity.android.ui.home.extra.protection.SecurityHelpListScreen
 import com.tay.taysecurity.android.ui.home.extra.config.DetectorsListScreen
@@ -199,57 +209,57 @@ fun NavigationHostMain(
         }
 
         composable<DestinationsMain.AdvancedDetectorsListScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.AdvancedDetectorsListScreen(
+            AdvancedDetectorsListScreen(
                 navController = navController,
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.ImsiCatcherDetectorScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.ImsiCatcherDetectorScreen(
+            ImsiCatcherDetectorScreen(
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.SslProxyDetectorScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.SslProxyDetectorScreen(
+            SslProxyDetectorScreen(
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.PortScannerDetectorScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.PortScannerDetectorScreen(
+            PortScannerDetectorScreen(
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.KeyboardDetectorScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.KeyboardDetectorScreen(
+            KeyboardDetectorScreen(
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.FridaDetectorScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.FridaDetectorScreen(
+            FridaDetectorScreen(
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.RiskAppsDetectorScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.RiskAppsDetectorScreen(
+            RiskAppsDetectorScreen(
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable<DestinationsMain.AppVulnerabilityScannerScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.AppVulnerabilityScannerScreen(
+            AppVulnerabilityScannerScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToCustomAnalyzer = { navController.navigate(DestinationsMain.CustomAppAnalyzerScreen) }
             )
         }
 
         composable<DestinationsMain.CustomAppAnalyzerScreen> {
-            com.tay.taysecurity.android.ui.home.extra.advanced.CustomAppAnalyzerScreen(
+            CustomAppAnalyzerScreen(
                 onBack = { navController.popBackStack() },
                 onAppSelected = { pkgName ->
                     navController.navigate(DestinationsMain.SingleAppAnalyzerDetailScreen(pkgName))
@@ -259,8 +269,22 @@ fun NavigationHostMain(
 
         composable<DestinationsMain.SingleAppAnalyzerDetailScreen> { backStackEntry ->
             val args = backStackEntry.toRoute<DestinationsMain.SingleAppAnalyzerDetailScreen>()
-            com.tay.taysecurity.android.ui.home.extra.advanced.SingleAppAnalyzerDetailScreen(
+            SingleAppAnalyzerDetailScreen(
                 packageName = args.packageName,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.ContactsScreen> { backStackEntry ->
+            val args = backStackEntry.toRoute<DestinationsMain.ContactsScreen>()
+            com.tay.taysecurity.android.ui.contacts.ContactsScreen(
+                onBack = { navController.popBackStack() },
+                initialTab = args.initialTab
+            )
+        }
+
+        composable<DestinationsMain.SmsScreen> {
+            com.tay.taysecurity.android.ui.sms.SmsScreen(
                 onBack = { navController.popBackStack() }
             )
         }
@@ -370,6 +394,8 @@ sealed interface DestinationsMain {
     @Serializable data object AppVulnerabilityScannerScreen : DestinationsMain
     @Serializable data object CustomAppAnalyzerScreen : DestinationsMain
     @Serializable data class SingleAppAnalyzerDetailScreen(val packageName: String) : DestinationsMain
+    @Serializable data class ContactsScreen(val initialTab: Int = 0) : DestinationsMain
+    @Serializable data object SmsScreen : DestinationsMain
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
     @Serializable data class NetworkDetailScreen(
         val ssid: String,

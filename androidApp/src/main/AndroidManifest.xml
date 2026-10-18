@@ -131,6 +131,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.contacts.InCallActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:theme="@style/AppTheme" />
+
         <service
             android:name=".utils.services.TaySureCallService"
             android:exported="true"

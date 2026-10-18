@@ -1,6 +1,9 @@
-package com.tay.taysecurity.android.ui.home.extra.advanced
+package com.tay.taysecurity.android.ui.home.extra.advanced.detector
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +19,7 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,50 +36,48 @@ import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.security.KeyStore
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
-fun SslProxyDetectorScreen(
+fun KeyboardDetectorScreen(
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var isScanning by remember { mutableStateOf(false) }
-    var scanResultTitle by remember { mutableStateOf("Escáner de Certificados y Proxy listo") }
-    var scanResultDetails by remember { mutableStateOf("Presiona 'Ejecutar Escáner' para analizar certificados CA de usuario y servidores proxy de intercepción.") }
+    var scanResultTitle by remember { mutableStateOf("Auditoría de Teclado lista") }
+    var scanResultDetails by remember { mutableStateOf("Presiona 'Auditar Teclado Activo' para verificar la firma del método de entrada actual.") }
     var isSafe by remember { mutableStateOf(true) }
 
     fun runScanner() {
         scope.launch {
             isScanning = true
-            scanResultTitle = "Analizando almacén de certificados..."
-            scanResultDetails = "Comprobando certificados de usuario y proxy activo..."
-            delay(2000)
+            scanResultTitle = "Analizando método de entrada activo..."
+            scanResultDetails = "Verificando nombre de paquete de teclado..."
+            delay(1500)
 
-            val proxyHost = System.getProperty("http.proxyHost")
-            var userCertCount = 0
+            val defaultInputMethod = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: ""
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            val enabledMethods = imm?.enabledInputMethodList ?: emptyList()
 
-            try {
-                val ks = KeyStore.getInstance("AndroidCAStore")
-                ks.load(null, null)
-                val aliases = ks.aliases()
-                while (aliases.hasMoreElements()) {
-                    val alias = aliases.nextElement()
-                    if (alias.startsWith("user:")) {
-                        userCertCount++
-                    }
-                }
-            } catch (_: Exception) {}
+            val activeMethod = enabledMethods.find { it.id == defaultInputMethod }
+            val packageName = activeMethod?.packageName ?: defaultInputMethod.substringBefore("/")
 
-            if (!proxyHost.isNull_or_Empty() || userCertCount > 0) {
+            val isOfficialKeyboard = packageName.contains("samsung") ||
+                    packageName.contains("google") ||
+                    packageName.contains("swiftkey") ||
+                    packageName.contains("xiaomi") ||
+                    packageName.contains("android.inputmethod")
+
+            if (!isOfficialKeyboard && packageName.isNotEmpty()) {
                 isSafe = false
-                scanResultTitle = "¡INTERCEPCIÓN / PROXY DETECTADO!"
-                scanResultDetails = "Se encontraron $userCertCount certificados de usuario no oficiales o un Proxy configurado ($proxyHost). Tu tráfico HTTPS podría estar siendo interceptado (Ataque MitM)."
+                scanResultTitle = "¡TECLADO NO VERIFICADO! ($packageName)"
+                scanResultDetails = "Atención: Estás usando un teclado de terceros no reconocido ($packageName). Podría tratarse de un Keylogger."
             } else {
                 isSafe = true
-                scanResultTitle = "Cifrado HTTPS Seguro"
-                scanResultDetails = "Sin certificados CA de usuario sospechosos ni servidores proxy de captura configurados."
+                scanResultTitle = "Teclado Seguro ($packageName)"
+                scanResultDetails = "El teclado activo es oficial/reconocido y no presenta anomalías de captura de caracteres."
             }
             isScanning = false
         }
@@ -84,7 +86,7 @@ fun SslProxyDetectorScreen(
     Scaffold(
         topBar = {
             TopBarBack(
-                title = "Certificados SSL y Proxies (MitM)",
+                title = "Auditoría de Teclados (Anti-Keylogger)",
                 openClick = onBack
             )
         }
@@ -99,7 +101,7 @@ fun SslProxyDetectorScreen(
         ) {
             HeaderDescriptionCard(
                 title = "¿Qué hace este detector?",
-                description = "Detecta si existen certificados CA de usuario sospechosos instalados o servidores Proxy de captura configurados para interceptar tu tráfico HTTPS (Ataques MitM / Burp Suite)."
+                description = "Audita el método de entrada y teclado virtual activo para verificar que pertenezca a un proveedor oficial y no a un teclado de terceros recopilando caracteres (Keylogger)."
             )
 
             Button(
@@ -112,7 +114,7 @@ fun SslProxyDetectorScreen(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = if (isScanning) "Analizando Cifrado..." else "Ejecutar Escáner SSL / Proxy",
+                    text = if (isScanning) "Auditando Teclado..." else "Auditar Teclado Activo",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
@@ -120,7 +122,7 @@ fun SslProxyDetectorScreen(
             }
 
             Text(
-                text = "Resultado del Análisis",
+                text = "Resultado de la Auditoría",
                 color = Color.Magenta,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -129,13 +131,11 @@ fun SslProxyDetectorScreen(
 
             StatusItemCard(
                 title = scanResultTitle,
-                statusText = if (isScanning) "Analizando..." else if (isSafe) "HTTPS Seguro" else "¡Intercepción!",
+                statusText = if (isScanning) "Auditando..." else if (isSafe) "Teclado Seguro" else "¡Precaución!",
                 isGood = isSafe,
                 description = scanResultDetails,
-                icon = Icons.Default.Lock
+                icon = Icons.Default.Keyboard
             )
         }
     }
 }
-
-private fun String?.isNull_or_Empty(): Boolean = this == null || this.isEmpty()

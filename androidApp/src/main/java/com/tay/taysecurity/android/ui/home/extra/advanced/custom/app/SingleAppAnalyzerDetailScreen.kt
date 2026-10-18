@@ -1,6 +1,7 @@
-package com.tay.taysecurity.android.ui.home.extra.advanced
+package com.tay.taysecurity.android.ui.home.extra.advanced.custom.app
 
 import android.annotation.SuppressLint
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -21,7 +22,6 @@ import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.inspectApkZipAndSignaturesInternal
+import com.tay.taysecurity.android.ui.home.extra.advanced.detector.HeaderDescriptionCard
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -88,7 +90,8 @@ fun SingleAppAnalyzerDetailScreen(
                         scanResultDetails = "Inspeccionando SSL Pinning, ofuscación R8, debug logs y bases de datos..."
                     }
 
-                    val deepApkFindings = inspectApkZipAndSignaturesInternal(appInfo, pm, packageName)
+                    val deepApkFindings =
+                        inspectApkZipAndSignaturesInternal(appInfo, pm, packageName)
                     for (finding in deepApkFindings) {
                         vulnerabilities.add(finding.first)
                         if (finding.second == RiskLevel.HIGH) {
@@ -105,12 +108,12 @@ fun SingleAppAnalyzerDetailScreen(
                     }
                     delay(300)
 
-                    if ((appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    if ((appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
                         vulnerabilities.add("Modo Depuración Activo (FLAG_DEBUGGABLE): Permite conectar depuradores e inspeccionar memoria RAM.")
                         highestRisk = RiskLevel.HIGH
                     }
 
-                    if ((appInfo.flags and android.content.pm.ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC) != 0) {
+                    if ((appInfo.flags and ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC) != 0) {
                         vulnerabilities.add("Tráfico HTTP sin Cifrar Permitido (Cleartext Traffic): Permite enviar datos web sin HTTPS.")
                         if (highestRisk != RiskLevel.HIGH) highestRisk = RiskLevel.MEDIUM
                     }
@@ -120,7 +123,7 @@ fun SingleAppAnalyzerDetailScreen(
                         if (highestRisk != RiskLevel.HIGH) highestRisk = RiskLevel.MEDIUM
                     }
 
-                    if ((appInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0) {
+                    if ((appInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP) != 0 && appInfo.targetSdkVersion < 31) {
                         vulnerabilities.add("Copia de Seguridad ADB Permitida (FLAG_ALLOW_BACKUP): Configuración estándar de Android para respaldos.")
                     }
 

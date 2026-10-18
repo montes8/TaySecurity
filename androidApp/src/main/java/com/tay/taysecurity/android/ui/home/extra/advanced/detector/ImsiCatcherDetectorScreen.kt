@@ -1,4 +1,4 @@
-package com.tay.taysecurity.android.ui.home.extra.advanced
+package com.tay.taysecurity.android.ui.home.extra.advanced.detector
 
 import android.Manifest
 import android.annotation.SuppressLint

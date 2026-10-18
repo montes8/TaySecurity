@@ -3,6 +3,7 @@ package com.tay.taysecurity.android.utils.services
 import android.os.Handler
 import android.os.Looper
 import android.telecom.Call
+import android.telecom.CallAudioState
 import android.telecom.InCallService
 import android.util.Log
 import com.tay.taysecurity.android.utils.manager.TaySureCall
@@ -22,25 +23,74 @@ class TaySureCallService : InCallService() {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + job)
 
+    companion object {
+        var instance: TaySureCallService? = null
+            private set
+
+        fun toggleSpeaker(isSpeaker: Boolean) {
+            instance?.let { service ->
+                val route = if (isSpeaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
+                service.setAudioRoute(route)
+            }
+        }
+
+        fun toggleMute(isMuted: Boolean) {
+            instance?.let { service ->
+                service.setMuted(isMuted)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         taySureUseCase = TaySureUseCase(application)
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (instance == this) {
+            instance = null
+        }
+    }
+
     override fun onCallAdded(call: Call?) {
         super.onCallAdded(call)
-        TaySureCall.taySureCall =  call
-         Handler(Looper.getMainLooper()).postDelayed({
-             scope.launch {
-                 val dataShared = taySureUseCase?.getDataSecurity()
-                 val listContact = blockingUseCase.getContactAll()
-                 Log.d(SECURITY_TAG,TaySureCall.taySureNumber)
-                 val validNumber = validNumberBlocking(listContact,TaySureCall.taySureNumber)
-                 Log.d(SECURITY_TAG,validNumber.toString())
-                 if (dataShared?.blockingCallFull==true || dataShared?.blockingCall==true
-                     && validNumber){
-                     call?.disconnect()
-                 }else{ this@TaySureCallService.uiTayViewCall()}
-             }
-          },1000)
+        if (call == null) return
+        TaySureCall.taySureCall = call
+
+        val handle = call.details?.handle?.schemeSpecificPart
+        if (!handle.isNullOrBlank()) {
+            TaySureCall.taySureNumber = handle
+        }
+
+        scope.launch {
+            val dataShared = taySureUseCase?.getDataSecurity()
+            val listContact = blockingUseCase.getContactAll()
+            val number = TaySureCall.taySureNumber
+            val validNumber = validNumberBlocking(listContact, number)
+
+            Log.d(SECURITY_TAG, "Call added: $number, validNumber=$validNumber")
+
+            if (dataShared?.blockingCallFull == true || (dataShared?.blockingCall == true && validNumber)) {
+                call.disconnect()
+            } else {
+                Handler(Looper.getMainLooper()).post {
+                    this@TaySureCallService.uiTayViewCall()
+                }
+            }
+        }
+    }
+
+    override fun onCallRemoved(call: Call?) {
+        super.onCallRemoved(call)
+        if (TaySureCall.taySureCall == call) {
+            TaySureCall.taySureCall = null
+        }
+    }
+
+    override fun onCallAudioStateChanged(audioState: CallAudioState?) {
+        super.onCallAudioStateChanged(audioState)
+        Log.d(SECURITY_TAG, "AudioState changed: route=${audioState?.route}, isMuted=${audioState?.isMuted}")
     }
 }

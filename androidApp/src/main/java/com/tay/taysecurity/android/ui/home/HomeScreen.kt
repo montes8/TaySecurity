@@ -8,7 +8,6 @@ import androidx.compose.material.rememberDrawerState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.tay.taysecurity.android.component.FloatingActionButtonsSure
@@ -18,17 +17,14 @@ import com.tay.taysecurity.android.component.navigation.BottomNavigationBar
 import com.tay.taysecurity.android.component.navigation.Destinations
 import com.tay.taysecurity.android.component.navigation.NavigationHost
 import com.tay.taysecurity.android.security.NavigationSecurityObserver
-import com.tay.taysecurity.android.utils.uiTayViewCallButton
-import com.tay.taysecurity.android.utils.uiTayViewCallNumberButton
-
+import com.tay.taysecurity.android.component.navigation.DestinationsMain
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
 fun ScreenHome(
     navControllerMain: NavHostController,
     navigationSecurityObserver: NavigationSecurityObserver? = null
-){
-    val context = LocalContext.current
+) {
     val navController = rememberNavController()
     val scaffoldState = rememberScaffoldState(
         drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -42,17 +38,16 @@ fun ScreenHome(
 
     Scaffold(
         scaffoldState = scaffoldState,
-        bottomBar = { BottomNavigationBar(navController = navController, items = navigationItems)},
+        bottomBar = { BottomNavigationBar(navController = navController, items = navigationItems) },
         floatingActionButton = {
-            FloatingActionButtonsSure{
-                if (it){
-                    context.uiTayViewCallNumberButton()
-
-                }else{
-                    context.uiTayViewCallButton()
+            FloatingActionButtonsSure { isSms ->
+                if (isSms) {
+                    navControllerMain.navigate(DestinationsMain.SmsScreen)
+                } else {
+                    navControllerMain.navigate(DestinationsMain.ContactsScreen(initialTab = 0))
                 }
             }
-         },
+        },
         isFloatingActionButtonDocked = false,
         floatingActionButtonPosition = FabPosition.End,
         topBar = {
@@ -63,7 +58,7 @@ fun ScreenHome(
         },
         drawerContent = { Drawer(scope, scaffoldState, navController, items = navigationItems) },
         drawerGesturesEnabled = true
-    ){
+    ) {
         NavigationHost(navController, navControllerMain, navigationSecurityObserver)
     }
 }

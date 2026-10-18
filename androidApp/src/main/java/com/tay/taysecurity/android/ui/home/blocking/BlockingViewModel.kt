@@ -1,9 +1,12 @@
 package com.tay.taysecurity.android.ui.home.blocking
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import com.tay.taysecurity.android.ui.BaseViewModel
 import com.tay.taysecurity.android.utils.loadContactUser
 import com.tay.taysecurity.android.utils.manager.TaySureCall
@@ -71,8 +74,10 @@ class BlockingViewModel @Inject constructor(
     private fun insertContactAll() {
         execute {
             try {
-                TaySureCall.listContact = context.loadContactUser()
-                blockingUseCase.insertContactAll(TaySureCall.listContact)
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                    TaySureCall.listContact = context.loadContactUser()
+                    blockingUseCase.insertContactAll(TaySureCall.listContact)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }

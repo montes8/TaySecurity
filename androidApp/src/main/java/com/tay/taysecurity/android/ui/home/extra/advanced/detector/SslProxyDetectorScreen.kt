@@ -1,4 +1,4 @@
-package com.tay.taysecurity.android.ui.home.extra.advanced
+package com.tay.taysecurity.android.ui.home.extra.advanced.detector
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
@@ -16,7 +16,7 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,52 +30,52 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.InetSocketAddress
-import java.net.Socket
+import java.security.KeyStore
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
-fun PortScannerDetectorScreen(
+fun SslProxyDetectorScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
 
     var isScanning by remember { mutableStateOf(false) }
-    var scanResultTitle by remember { mutableStateOf("Escáner de Puertos listo") }
-    var scanResultDetails by remember { mutableStateOf("Presiona 'Ejecutar Escáner' para analizar puertos abiertos en localhost (Anti-Backdoor).") }
+    var scanResultTitle by remember { mutableStateOf("Escáner de Certificados y Proxy listo") }
+    var scanResultDetails by remember { mutableStateOf("Presiona 'Ejecutar Escáner' para analizar certificados CA de usuario y servidores proxy de intercepción.") }
     var isSafe by remember { mutableStateOf(true) }
 
     fun runScanner() {
         scope.launch {
             isScanning = true
-            scanResultTitle = "Escaneando puertos de red locales..."
-            scanResultDetails = "Probando puertos vulnerables (5555, 4444, 8080, 27042)..."
+            scanResultTitle = "Analizando almacén de certificados..."
+            scanResultDetails = "Comprobando certificados de usuario y proxy activo..."
+            delay(2000)
 
-            val suspiciousPorts = listOf(5555, 4444, 8080, 27042, 9090)
-            val openPorts = mutableListOf<Int>()
+            val proxyHost = System.getProperty("http.proxyHost")
+            var userCertCount = 0
 
-            withContext(Dispatchers.IO) {
-                for (port in suspiciousPorts) {
-                    try {
-                        val socket = Socket()
-                        socket.connect(InetSocketAddress("127.0.0.1", port), 300)
-                        socket.close()
-                        openPorts.add(port)
-                    } catch (_: Exception) {}
+            try {
+                val ks = KeyStore.getInstance("AndroidCAStore")
+                ks.load(null, null)
+                val aliases = ks.aliases()
+                while (aliases.hasMoreElements()) {
+                    val alias = aliases.nextElement()
+                    if (alias.startsWith("user:")) {
+                        userCertCount++
+                    }
                 }
-            }
+            } catch (_: Exception) {}
 
-            if (openPorts.isNotEmpty()) {
+            if (!proxyHost.isNull_or_Empty() || userCertCount > 0) {
                 isSafe = false
-                scanResultTitle = "¡PUERTOS ABIERTOS DETECTADOS!"
-                scanResultDetails = "Se encontraron los siguientes puertos locales escuchando conexiones: ${openPorts.joinToString(", ")}. Posible Backdoor o puerto ADB expuesto."
+                scanResultTitle = "¡INTERCEPCIÓN / PROXY DETECTADO!"
+                scanResultDetails = "Se encontraron $userCertCount certificados de usuario no oficiales o un Proxy configurado ($proxyHost). Tu tráfico HTTPS podría estar siendo interceptado (Ataque MitM)."
             } else {
                 isSafe = true
-                scanResultTitle = "Puertos Locales Protegidos"
-                scanResultDetails = "No se encontraron puertos sospechosos abiertos en la interfaz local."
+                scanResultTitle = "Cifrado HTTPS Seguro"
+                scanResultDetails = "Sin certificados CA de usuario sospechosos ni servidores proxy de captura configurados."
             }
             isScanning = false
         }
@@ -84,7 +84,7 @@ fun PortScannerDetectorScreen(
     Scaffold(
         topBar = {
             TopBarBack(
-                title = "Escáner de Puertos (Anti-Backdoor)",
+                title = "Certificados SSL y Proxies (MitM)",
                 openClick = onBack
             )
         }
@@ -99,7 +99,7 @@ fun PortScannerDetectorScreen(
         ) {
             HeaderDescriptionCard(
                 title = "¿Qué hace este detector?",
-                description = "Escanea los puertos de red en el teléfono (localhost) para identificar si hay puertos abiertos escuchando conexiones remotas no autorizadas (Backdoors / ADB)."
+                description = "Detecta si existen certificados CA de usuario sospechosos instalados o servidores Proxy de captura configurados para interceptar tu tráfico HTTPS (Ataques MitM / Burp Suite)."
             )
 
             Button(
@@ -112,7 +112,7 @@ fun PortScannerDetectorScreen(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = if (isScanning) "Escaneando Puertos..." else "Ejecutar Escáner de Puertos",
+                    text = if (isScanning) "Analizando Cifrado..." else "Ejecutar Escáner SSL / Proxy",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
@@ -129,11 +129,13 @@ fun PortScannerDetectorScreen(
 
             StatusItemCard(
                 title = scanResultTitle,
-                statusText = if (isScanning) "Escaneando..." else if (isSafe) "Sin Backdoors" else "¡Alerta!",
+                statusText = if (isScanning) "Analizando..." else if (isSafe) "HTTPS Seguro" else "¡Intercepción!",
                 isGood = isSafe,
                 description = scanResultDetails,
-                icon = Icons.Default.Router
+                icon = Icons.Default.Lock
             )
         }
     }
 }
+
+private fun String?.isNull_or_Empty(): Boolean = this == null || this.isEmpty()

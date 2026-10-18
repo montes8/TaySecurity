@@ -1,4 +1,4 @@
-package com.tay.taysecurity.android.ui.home.extra.advanced
+package com.tay.taysecurity.android.ui.home.extra.advanced.detector
 
 import android.annotation.SuppressLint
 import android.content.pm.ApplicationInfo
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class SuspiciousAppInfo(
@@ -71,7 +72,7 @@ fun RiskAppsDetectorScreen(
             detectedAppsList = emptyList()
             scanResultTitle = "Analizando aplicaciones instaladas..."
             scanResultDetails = "Comprobando combinaciones de permisos peligrosos (SMS + Internet + Overlay)..."
-            kotlinx.coroutines.delay(2000)
+            delay(2000)
 
             val pm = context.packageManager
             @Suppress("DEPRECATION")

@@ -1,4 +1,4 @@
-package com.tay.taysecurity.android.ui.home.extra.advanced
+package com.tay.taysecurity.android.ui.home.extra.advanced.list
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
