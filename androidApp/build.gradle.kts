@@ -45,9 +45,12 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("release")
+            manifestPlaceholders["appName"] = "TaySecurity"
         }
         getByName("debug") {
-             isDebuggable = true
+            isDebuggable = true
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appName"] = "TaySecurity (Debug)"
         }
     }
     compileOptions {

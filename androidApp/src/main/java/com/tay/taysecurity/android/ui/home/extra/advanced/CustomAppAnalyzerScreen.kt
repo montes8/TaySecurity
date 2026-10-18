@@ -370,6 +370,7 @@ private fun detectLackOfObfuscationInZipInternal(zip: ZipFile, packageName: Stri
         val entries = zip.entries()
         var totalUserClasses = 0
         var obfuscatedClasses = 0
+        var hasRootDexGuardPackages = false
 
         while (entries.hasMoreElements()) {
             val entry = entries.nextElement()
@@ -391,6 +392,10 @@ private fun detectLackOfObfuscationInZipInternal(zip: ZipFile, packageName: Stri
                             if (totalBytes == 0) break
 
                             val content = String(buffer, 0, totalBytes, Charsets.ISO_8859_1)
+
+                            if (content.contains("La/a/") || content.contains("Lb/a/") || content.contains("La/b/") || content.contains("Lcom/guardsquare/")) {
+                                hasRootDexGuardPackages = true
+                            }
 
                             val minStartIndex = if (isFirstChunk) 0 else (OVERLAP_SIZE_INTERNAL - 150)
                             var index = 0
@@ -422,9 +427,16 @@ private fun detectLackOfObfuscationInZipInternal(zip: ZipFile, packageName: Stri
             }
         }
 
+        if (hasRootDexGuardPackages) {
+            return null
+        }
+
         if (totalUserClasses > 5) {
             val obfuscatedPercentage = ((obfuscatedClasses.toDouble() / totalUserClasses.toDouble()) * 100).toInt()
             if (obfuscatedPercentage < 30) {
+                if (totalUserClasses > 300) {
+                    return null
+                }
                 return "Ofuscación Parcial ($obfuscatedPercentage% de clases ofuscadas): Se detectaron $obfuscatedClasses de $totalUserClasses clases renombradas. Los componentes de Android (Activities/Manifest) y librerías externas conservan sus nombres completos por requerimiento del sistema."
             }
         }
