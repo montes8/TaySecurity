@@ -53,7 +53,7 @@ fun TayCardItemSwitch(
                 .padding(16.dp)) {
                 Text(
                     text = text,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     fontFamily = FontFamily(Font(R.font.gabi_regular)),
                     fontWeight= FontWeight.Bold,
                     color = Color.White
@@ -61,7 +61,7 @@ fun TayCardItemSwitch(
                 Text(
                     modifier = Modifier.padding( top = 2.dp),
                     text = subText,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily(Font(R.font.gabi_regular)),
                     color = Color.White
                 )
@@ -113,7 +113,7 @@ fun TayCardItemNext(
                 .padding(16.dp)) {
                 Text(
                     text = text,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontFamily = FontFamily(Font(R.font.gabi_regular)),
                     fontWeight= FontWeight.Bold,
                     color = Color.White
@@ -121,7 +121,7 @@ fun TayCardItemNext(
                 Text(
                     modifier = Modifier.padding( top = 2.dp),
                     text = subText,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily(Font(R.font.gabi_regular)),
                     color = Color.White
                 )

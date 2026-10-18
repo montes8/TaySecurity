@@ -1,6 +1,12 @@
 package com.tay.taysecurity.android.ui.home.extra
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -15,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,14 +62,14 @@ fun ExtraScreen(navController: NavHostController) {
             AndroidLogo(
                 backgroundColor = Color.White,
                 contentColor = Color.Black,
-                padding = 30.dp
+                padding = 15.dp
             )
         }
 
         Text(
             text = stringResource(R.string.title_helps_view),
-            color = Color.Black,
-            fontSize = 25.sp,
+            color = Color.Magenta,
+            fontSize = 18.sp,
             textAlign = TextAlign.Center,
             fontFamily = FontFamily(Font(R.font.gabi_regular)),
             fontWeight = FontWeight.Bold
@@ -84,6 +91,24 @@ fun ExtraScreen(navController: NavHostController) {
         ) {
             navController.navigate(DestinationsMain.PrivacyStatusScreen)
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TayCardItemNext(
+            text = "Configuración de Detectores",
+            subText = "Gestiona y configura los detectores de seguridad y red en segundo plano."
+        ) {
+            navController.navigate(DestinationsMain.DetectorsListScreen)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TayCardItemNext(
+            text = "Detectores Avanzados (Hacking Ético)",
+            subText = "Escáneres avanzados: IMSI Catchers, Certificados SSL, Puertos locales y Teclados."
+        ) {
+            navController.navigate(DestinationsMain.AdvancedDetectorsListScreen)
+        }
     }
 }
 
@@ -95,6 +120,17 @@ fun AndroidLogo(
     padding: Dp = 0.dp
 ) {
     val eyesOffset = remember { mutableFloatStateOf(0.0f) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "eyeAnimation")
+    val animatedEyeOffset by infiniteTransition.animateFloat(
+        initialValue = -22f,
+        targetValue = 22f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = LinearOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "eyeOffset"
+    )
 
     Canvas(
         modifier = modifier
@@ -113,6 +149,8 @@ fun AndroidLogo(
                 )
             }
     ) {
+        val totalOffset = animatedEyeOffset + eyesOffset.floatValue
+
         drawArc(
             startAngle = -180f,
             sweepAngle = 180f,
@@ -124,14 +162,14 @@ fun AndroidLogo(
 
         drawCircle(
             color = Color.Magenta,
-            center = Offset(size.minDimension * 0.3f + eyesOffset.floatValue, size.minDimension * 0.8f),
-            radius = size.minDimension * 0.04f
+            center = Offset(size.minDimension * 0.3f + totalOffset, size.minDimension * 0.8f),
+            radius = size.minDimension * 0.040f
         )
 
         drawCircle(
             color = Color.Magenta,
-            center = Offset(size.minDimension * 0.7f + eyesOffset.floatValue, size.minDimension * 0.8f),
-            radius = size.minDimension * 0.04f
+            center = Offset(size.minDimension * 0.7f + totalOffset, size.minDimension * 0.8f),
+            radius = size.minDimension * 0.040f
         )
 
         rotate(

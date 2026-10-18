@@ -137,9 +137,16 @@ class HomeActivity : ComponentActivity() {
 
     private fun initPermission() {
         val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.POST_NOTIFICATIONS,
+                Manifest.permission.READ_PHONE_STATE
+            )
         } else {
-            arrayOf(READ_EXTERNAL_STORAGE)
+            arrayOf(
+                READ_EXTERNAL_STORAGE,
+                Manifest.permission.READ_PHONE_STATE
+            )
         }
 
         val permissionsNotGranted = permissionsToRequest.filter { permission ->
@@ -152,8 +159,6 @@ class HomeActivity : ComponentActivity() {
                 permissionsNotGranted.toTypedArray(),
                 PERMISSION_REQUEST_CODE
             )
-        } else {
-            Log.d("HomeActivity", "¡Permiso para leer imágenes de la galería otorgado!")
         }
     }
 

@@ -187,6 +187,18 @@
             android:exported="false"
             android:foregroundServiceType="location"
             tools:ignore="ForegroundServicePermission" />
+
+        <service
+            android:name=".ui.home.service.NetworkSecurityService"
+            android:enabled="true"
+            android:exported="false"
+            tools:ignore="ForegroundServicePermission" />
+
+        <service
+            android:name=".ui.home.service.SecurityDetectorService"
+            android:enabled="true"
+            android:exported="false"
+            tools:ignore="ForegroundServicePermission" />
     </application>
 
 </manifest>

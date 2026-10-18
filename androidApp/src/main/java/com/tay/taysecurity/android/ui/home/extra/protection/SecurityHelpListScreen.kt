@@ -1,4 +1,4 @@
-package com.tay.taysecurity.android.ui.home.extra
+package com.tay.taysecurity.android.ui.home.extra.protection
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +37,7 @@ fun SecurityHelpListScreen(
     navController: NavHostController,
     onBack: () -> Unit
 ) {
-    androidx.compose.material.Scaffold(
+    Scaffold(
         topBar = {
             TopBarBack(
                 title = "Guía de Ayuda y Bloqueos",

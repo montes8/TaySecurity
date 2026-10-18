@@ -18,8 +18,9 @@ import com.tay.taysecurity.android.security.SecureDestination
 import com.tay.taysecurity.android.ui.home.ScreenHome
 import com.tay.taysecurity.android.ui.home.blocking.BlockingScreen
 import com.tay.taysecurity.android.ui.home.extra.ExtraScreen
-import com.tay.taysecurity.android.ui.home.extra.PrivacyStatusScreen
-import com.tay.taysecurity.android.ui.home.extra.SecurityHelpListScreen
+import com.tay.taysecurity.android.ui.home.extra.hadware.PrivacyStatusScreen
+import com.tay.taysecurity.android.ui.home.extra.protection.SecurityHelpListScreen
+import com.tay.taysecurity.android.ui.home.extra.config.DetectorsListScreen
 import com.tay.taysecurity.android.ui.image.ImageScreen
 import com.tay.taysecurity.android.ui.info.InfoScreen
 import com.tay.taysecurity.android.ui.home.security.SecurityScreen
@@ -148,6 +149,98 @@ fun NavigationHostMain(
             )
         }
 
+        composable<DestinationsMain.NetworkDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.NetworkDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.DetectorsListScreen> {
+            DetectorsListScreen(
+                navController = navController,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.WifiDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.WifiDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.CameraDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.CameraDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.SimDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.SimDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.FakeGpsDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.FakeGpsDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.OverlayDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.OverlayDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.BleTrackerDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.detectors.BleTrackerDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.AdvancedDetectorsListScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.AdvancedDetectorsListScreen(
+                navController = navController,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.ImsiCatcherDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.ImsiCatcherDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.SslProxyDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.SslProxyDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.PortScannerDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.PortScannerDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.KeyboardDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.KeyboardDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.FridaDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.FridaDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable<DestinationsMain.RiskAppsDetectorScreen> {
+            com.tay.taysecurity.android.ui.home.extra.advanced.RiskAppsDetectorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable<DestinationsMain.NetworkScreen> {
             NetworkScreen(
                 onNetworkClick = { network ->
@@ -235,6 +328,21 @@ sealed interface DestinationsMain {
     @Serializable data class RouterAdminScreen(val gatewayIp: String) : DestinationsMain
     @Serializable data object SecurityHelpListScreen : DestinationsMain
     @Serializable data object PrivacyStatusScreen : DestinationsMain
+    @Serializable data object NetworkDetectorScreen : DestinationsMain
+    @Serializable data object DetectorsListScreen : DestinationsMain
+    @Serializable data object WifiDetectorScreen : DestinationsMain
+    @Serializable data object CameraDetectorScreen : DestinationsMain
+    @Serializable data object SimDetectorScreen : DestinationsMain
+    @Serializable data object FakeGpsDetectorScreen : DestinationsMain
+    @Serializable data object OverlayDetectorScreen : DestinationsMain
+    @Serializable data object BleTrackerDetectorScreen : DestinationsMain
+    @Serializable data object AdvancedDetectorsListScreen : DestinationsMain
+    @Serializable data object ImsiCatcherDetectorScreen : DestinationsMain
+    @Serializable data object SslProxyDetectorScreen : DestinationsMain
+    @Serializable data object PortScannerDetectorScreen : DestinationsMain
+    @Serializable data object KeyboardDetectorScreen : DestinationsMain
+    @Serializable data object FridaDetectorScreen : DestinationsMain
+    @Serializable data object RiskAppsDetectorScreen : DestinationsMain
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
     @Serializable data class NetworkDetailScreen(
         val ssid: String,

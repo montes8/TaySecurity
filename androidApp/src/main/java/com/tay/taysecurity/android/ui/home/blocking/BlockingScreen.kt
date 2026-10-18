@@ -113,7 +113,7 @@ fun BlockingScreen() {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.title_sub_blocking_view),
-            color = Color.Magenta,
+            color = Color.Black,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
             fontFamily = FontFamily(Font(R.font.gabi_regular))
