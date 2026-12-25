@@ -37,7 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
-import com.tay.taysecurity.android.ui.home.extra.advanced.custom.inspectApkZipAndSignaturesInternal
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.ApkAnalysis
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.Obfuscation
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.ReactNativeCode
+import com.tay.taysecurity.android.ui.home.extra.advanced.custom.analyzeApk
 import com.tay.taysecurity.android.ui.home.extra.advanced.detector.HeaderDescriptionCard
 import com.tay.taysecurity.android.ui.home.extra.hadware.StatusItemCard
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +59,7 @@ fun SingleAppAnalyzerDetailScreen(
     var scanResultTitle by remember { mutableStateOf("Iniciando análisis...") }
     var scanResultDetails by remember { mutableStateOf("Obteniendo información del paquete y permisos...") }
     var resultInfo by remember { mutableStateOf<AppVulnerabilityInfo?>(null) }
+    var apkAnalysis by remember { mutableStateOf<ApkAnalysis?>(null) }
 
     LaunchedEffect(packageName) {
         withContext(Dispatchers.IO) {
@@ -87,12 +91,11 @@ fun SingleAppAnalyzerDetailScreen(
                     withContext(Dispatchers.Main) {
                         scanProgress = 0.60f
                         scanResultTitle = "Analizando código APK..."
-                        scanResultDetails = "Inspeccionando SSL Pinning, ofuscación R8, debug logs y bases de datos..."
+                        scanResultDetails = "Inspeccionando Play Integrity, SSL Pinning, ofuscación R8, debug logs y bases de datos..."
                     }
 
-                    val deepApkFindings =
-                        inspectApkZipAndSignaturesInternal(appInfo, pm, packageName)
-                    for (finding in deepApkFindings) {
+                    val analysis = analyzeApk(appInfo, pm, packageName)
+                    for (finding in analysis.findings) {
                         vulnerabilities.add(finding.first)
                         if (finding.second == RiskLevel.HIGH) {
                             highestRisk = RiskLevel.HIGH
@@ -138,12 +141,13 @@ fun SingleAppAnalyzerDetailScreen(
                     withContext(Dispatchers.Main) {
                         scanProgress = 1.0f
                         resultInfo = info
-                        if (vulnerabilities.any { !it.contains("Sin vulnerabilidades detectadas") }) {
+                        apkAnalysis = analysis
+                        if (info.riskLevel != RiskLevel.LOW) {
                             scanResultTitle = "¡Vulnerabilidades Detectadas!"
                             scanResultDetails = "Se encontraron fallos de seguridad o malas configuraciones en $appLabel."
                         } else {
-                            scanResultTitle = "Aplicación Segura"
-                            scanResultDetails = "No se encontraron vulnerabilidades críticas en el análisis del APK de $appLabel."
+                            scanResultTitle = "Sin Fallos Importantes"
+                            scanResultDetails = "No se encontraron fallos de riesgo medio o alto en el análisis del APK de $appLabel."
                         }
                         isAnalyzing = false
                     }
@@ -182,13 +186,13 @@ fun SingleAppAnalyzerDetailScreen(
         ) {
             HeaderDescriptionCard(
                 title = "Auditoría en Progreso / Resultado",
-                description = "Análisis profundo en tiempo real de la APK seleccionada (Firmas, SSL Pinning, Cifrado y Ofuscación)."
+                description = "Análisis profundo en tiempo real de la APK seleccionada (Play Integrity, SSL Pinning, Ofuscación, Firmas y Cifrado)."
             )
 
             StatusItemCard(
                 title = scanResultTitle,
-                statusText = if (isAnalyzing) "Analizando..." else if (resultInfo?.vulnerabilities?.any { !it.contains("Sin vulnerabilidades detectadas") } == true) "Vulnerable" else "Segura",
-                isGood = resultInfo?.vulnerabilities?.none { !it.contains("Sin vulnerabilidades detectadas") } ?: true,
+                statusText = if (isAnalyzing) "Analizando..." else resultInfo?.riskLevel?.label() ?: "No analizada",
+                isGood = isAnalyzing || resultInfo?.riskLevel == RiskLevel.LOW,
                 description = scanResultDetails,
                 icon = Icons.Default.BugReport
             )
@@ -269,7 +273,7 @@ fun SingleAppAnalyzerDetailScreen(
                                 backgroundColor = borderColor
                             ) {
                                 Text(
-                                    text = if (app.vulnerabilities.any { !it.contains("Sin vulnerabilidades detectadas") }) "Vulnerable" else "Segura",
+                                    text = app.riskLevel.label(),
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -283,6 +287,50 @@ fun SingleAppAnalyzerDetailScreen(
                             color = Color.Gray,
                             fontSize = 11.sp
                         )
+                        apkAnalysis?.let { analysis ->
+                            Text(
+                                text = "Tecnología: ${analysis.technology ?: "No se pudo comprobar"}",
+                                color = Color.Gray,
+                                fontSize = 11.sp
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Medidas de Seguridad:",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            SecurityMeasureRow("Play Integrity", analysis.playIntegrity)
+                            SecurityMeasureRow("SSL Pinning", analysis.sslPinning)
+                            SecurityMeasureRow(
+                                name = "Ofuscación",
+                                detected = analysis.obfuscation?.let { it == Obfuscation.FULL },
+                                label = analysis.obfuscationLabel()
+                            )
+                            analysis.reactNativeCode?.let { code ->
+                                val isHermes = code == ReactNativeCode.HERMES
+                                SecurityMeasureRow(
+                                    name = "Código React Native",
+                                    detected = isHermes,
+                                    label = if (isHermes) "Compilado con Hermes" else "JavaScript legible"
+                                )
+                            }
+                            if (analysis.accessSummary.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Puede acceder a:",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = analysis.accessSummary.joinToString(", "),
+                                    color = Color.Gray,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Informe de Seguridad:",
@@ -303,5 +351,37 @@ fun SingleAppAnalyzerDetailScreen(
                 }
             }
         }
+    }
+}
+
+private fun RiskLevel.label(): String = when (this) {
+    RiskLevel.HIGH -> "Riesgo Alto"
+    RiskLevel.MEDIUM -> "Riesgo Medio"
+    RiskLevel.LOW -> "Riesgo Bajo"
+}
+
+private fun ApkAnalysis.obfuscationLabel(): String? {
+    val pct = obfuscatedPercent?.let { "$it%" }
+    return when (obfuscation) {
+        Obfuscation.FULL -> listOfNotNull("Detectado", obfuscationTool, pct).joinToString(" · ")
+        Obfuscation.PARTIAL -> listOfNotNull("Parcial", obfuscationTool, pct).joinToString(" · ")
+        Obfuscation.NONE -> obfuscationTool?.let { "$it activo, nombres legibles" }
+        null -> null
+    }
+}
+
+@Composable
+private fun SecurityMeasureRow(name: String, detected: Boolean?, label: String? = null) {
+    val (defaultText, color) = when (detected) {
+        true -> "Detectado" to Color(0xFF66BB6A)
+        false -> "No detectado" to Color(0xFFFFA726)
+        null -> "No se pudo comprobar" to Color.Gray
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = name, color = Color.LightGray, fontSize = 12.sp)
+        Text(text = label ?: defaultText, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
