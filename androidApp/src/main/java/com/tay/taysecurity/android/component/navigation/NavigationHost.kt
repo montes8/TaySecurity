@@ -289,8 +289,17 @@ fun NavigationHostMain(
             )
         }
 
+        composable<DestinationsMain.PasswordStrengthScreen> {
+            com.tay.taysecurity.android.ui.password.PasswordStrengthScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable<DestinationsMain.NetworkScreen> {
             NetworkScreen(
+                onOpenPasswordMeter = {
+                    navController.navigate(DestinationsMain.PasswordStrengthScreen)
+                },
                 onNetworkClick = { network ->
                     navController.navigate(
                         DestinationsMain.NetworkDetailScreen(
@@ -397,6 +406,7 @@ sealed interface DestinationsMain {
     @Serializable data class ContactsScreen(val initialTab: Int = 0) : DestinationsMain
     @Serializable data object SmsScreen : DestinationsMain
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
+    @Serializable data object PasswordStrengthScreen : DestinationsMain
     @Serializable data class NetworkDetailScreen(
         val ssid: String,
         val bssid: String,

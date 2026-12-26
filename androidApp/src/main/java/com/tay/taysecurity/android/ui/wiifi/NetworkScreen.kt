@@ -33,6 +33,7 @@ import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -55,13 +56,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.wiifi.model.AvailableWifiNetwork
 import com.tay.taysecurity.android.ui.wiifi.model.ConnectedNetworkInfo
+import com.tay.taysecurity.android.utils.WifiSecurity
 import com.tay.taysecurity.android.utils.uiTayBackAction
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
 fun NetworkScreen(
     viewModel: NetworkViewModel = hiltViewModel(),
-    onNetworkClick: (AvailableWifiNetwork) -> Unit = {}
+    onNetworkClick: (AvailableWifiNetwork) -> Unit = {},
+    onOpenPasswordMeter: () -> Unit = {}
 ) {
     val state = viewModel.uiState
     val context = LocalContext.current
@@ -157,6 +160,10 @@ fun NetworkScreen(
                     ConnectedNetworkCard(
                         connectedNetwork = state.connectedNetwork
                     )
+                }
+
+                item {
+                    PasswordMeterButton(onClick = onOpenPasswordMeter)
                 }
 
                 item {
@@ -268,6 +275,50 @@ fun NetworkScreen(
 }
 
 @Composable
+fun PasswordMeterButton(onClick: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        backgroundColor = Color(0xFF1A1A1A),
+        border = BorderStroke(1.dp, Color.Magenta),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(14.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = Color.Magenta,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Medidor de Fuerza de Contraseña",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "Comprueba si la contraseña de tu Wi-Fi es fuerte o débil.",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = Color.Magenta,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun ConnectedNetworkCard(
     connectedNetwork: ConnectedNetworkInfo?
 ) {
@@ -355,6 +406,33 @@ fun ConnectedNetworkCard(
                         }
                     }
                 }
+
+                if (connectedNetwork.isWifi) {
+                    val verdict = WifiSecurity.rate(connectedNetwork.securityType)
+                    val vColor = Color(verdict.rating.colorHex)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = vColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Seguridad: ${verdict.rating.label} (${connectedNetwork.securityType})",
+                            color = vColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = verdict.description,
+                        color = Color.LightGray,
+                        fontSize = 11.sp
+                    )
+                }
             }
         }
     }
@@ -429,10 +507,41 @@ fun AvailableWifiItem(
                                     )
                                 }
                             }
+                            if (wifi.isWpsEnabled) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Card(
+                                    shape = RoundedCornerShape(4.dp),
+                                    backgroundColor = Color(0xFFD32F2F)
+                                ) {
+                                    Text(
+                                        text = "WPS",
+                                        color = Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
                         }
 
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val verdict = WifiSecurity.rate(wifi.securityType)
+                            val vColor = Color(verdict.rating.colorHex)
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(vColor, shape = androidx.compose.foundation.shape.CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${wifi.securityType} • Seguridad ${verdict.rating.label}",
+                                color = vColor,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
-                            text = "${wifi.frequencyGhz} • ${wifi.securityType}",
+                            text = wifi.frequencyGhz,
                             color = Color.Gray,
                             fontSize = 11.sp
                         )

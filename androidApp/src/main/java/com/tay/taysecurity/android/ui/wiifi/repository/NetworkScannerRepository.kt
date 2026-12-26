@@ -78,6 +78,18 @@ class NetworkScannerRepositoryImpl @Inject constructor(
             val maxRx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) wifiInfo?.maxSupportedRxLinkSpeedMbps ?: 0 else 0
             val maxTx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) wifiInfo?.maxSupportedTxLinkSpeedMbps ?: 0 else 0
 
+            // Cruzamos el BSSID conectado con los resultados del escaneo para obtener
+            // el tipo de seguridad y el estado de WPS reales (no un valor fijo).
+            val matchingScan = try {
+                if (hasLocationPermission()) {
+                    wifiManager?.scanResults?.firstOrNull { it.BSSID.equals(bssid, ignoreCase = true) }
+                } else null
+            } catch (_: Exception) {
+                null
+            }
+            val securityType = matchingScan?.capabilities?.let { parseSecurityType(it) } ?: "WPA2/WPA3"
+            val wpsEnabled = matchingScan?.capabilities?.contains("WPS", ignoreCase = true) ?: false
+
             return ConnectedNetworkInfo(
                 ssid = ssid,
                 ipAddress = ipAddress,
@@ -85,13 +97,14 @@ class NetworkScannerRepositoryImpl @Inject constructor(
                 hasInternet = hasInternet,
                 linkSpeedMbps = linkSpeed,
                 frequencyGhz = frequency,
-                securityType = "WPA2/WPA3",
+                securityType = securityType,
                 gateway = getGatewayIp(wifiManager),
                 bssid = bssid,
                 maxRxSpeedMbps = maxRx,
                 maxTxSpeedMbps = maxTx,
                 dnsServers = dnsServers,
-                subnetMask = "255.255.255.0"
+                subnetMask = getSubnetMask(linkProperties),
+                isWpsEnabled = wpsEnabled
             )
         } else {
             val telephonyManager =
@@ -140,7 +153,7 @@ class NetworkScannerRepositoryImpl @Inject constructor(
 
                 val level = WifiManager.calculateSignalLevel(result.level, 100)
                 val capabilities = result.capabilities ?: ""
-                val isSecured = !capabilities.contains("OPEN") && !capabilities.contains("ESS")
+                val isSecured = parseSecurityType(capabilities) != "Red Abierta"
                 val frequencyGhz = formatFrequency(result.frequency)
                 val isHotspot = isMobileHotspot(ssid)
                 val hasDual = dualBandBaseSsids.contains(getBaseSsid(ssid))
@@ -245,12 +258,15 @@ class NetworkScannerRepositoryImpl @Inject constructor(
     }
 
     private fun parseSecurityType(capabilities: String): String {
+        val caps = capabilities.uppercase()
         return when {
-            capabilities.contains("WPA3") -> "WPA3"
-            capabilities.contains("WPA2") -> "WPA2"
-            capabilities.contains("WPA") -> "WPA"
-            capabilities.contains("WEP") -> "WEP"
-            capabilities.contains("OPEN") -> "Red Abierta"
+            caps.contains("WPA3") || caps.contains("SAE") -> "WPA3"
+            caps.contains("WPA2") || caps.contains("RSN") -> "WPA2"
+            caps.contains("WPA") -> "WPA"
+            caps.contains("WEP") -> "WEP"
+            // Sin ningún esquema de cifrado conocido => red abierta
+            !caps.contains("WPA") && !caps.contains("RSN") &&
+                !caps.contains("WEP") && !caps.contains("SAE") -> "Red Abierta"
             else -> "Segura"
         }
     }
@@ -275,6 +291,18 @@ class NetworkScannerRepositoryImpl @Inject constructor(
             formatIpAddress(dhcp.gateway)
         } catch (_: Exception) {
             "192.168.1.1"
+        }
+    }
+
+    private fun getSubnetMask(linkProperties: android.net.LinkProperties?): String {
+        return try {
+            val prefix = linkProperties?.linkAddresses
+                ?.firstOrNull { it.address is java.net.Inet4Address }
+                ?.prefixLength ?: return "255.255.255.0"
+            val mask = (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+            "${(mask shr 24) and 0xff}.${(mask shr 16) and 0xff}.${(mask shr 8) and 0xff}.${mask and 0xff}"
+        } catch (_: Exception) {
+            "255.255.255.0"
         }
     }
 

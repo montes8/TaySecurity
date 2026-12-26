@@ -13,7 +13,8 @@ data class ConnectedNetworkInfo(
     val maxRxSpeedMbps: Int,
     val maxTxSpeedMbps: Int,
     val dnsServers: String,
-    val subnetMask: String
+    val subnetMask: String,
+    val isWpsEnabled: Boolean = false
 )
 
 data class AvailableWifiNetwork(
@@ -35,7 +36,11 @@ data class AvailableWifiNetwork(
     val venueName: String,
     val centerFreqs: String,
     val beaconAgeMs: String
-)
+) {
+    /** WPS (Wi-Fi Protected Setup) activo: riesgo de ataque por PIN (Reaver / Pixie Dust). */
+    val isWpsEnabled: Boolean
+        get() = capabilities.contains("WPS", ignoreCase = true)
+}
 
 data class CellularNetworkInfo(
     val operatorName: String,

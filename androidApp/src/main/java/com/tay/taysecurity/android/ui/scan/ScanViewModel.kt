@@ -38,7 +38,11 @@ data class DeviceScanResult(
     val hostName: String,
     val deviceType: String,
     val isSelf: Boolean = false,
-    val isGateway: Boolean = false
+    val isGateway: Boolean = false,
+    val macAddress: String? = null,
+    val vendor: String? = null,
+    val isRandomizedMac: Boolean = false,
+    val isIdentified: Boolean = true
 )
 
 data class ScanUiState(
@@ -133,13 +137,16 @@ class ScanViewModel @Inject constructor(
             }
         }
 
-        val arpIps = getKernelArpTable()
-        targetIps.addAll(arpIps)
-
-        val totalTargets = targetIps.size
         val nsdDevices = ConcurrentHashMap<String, String>()
 
         execute {
+            // La tabla ARP se lee lanzando procesos del sistema: debe hacerse en hilo de fondo,
+            // nunca en el hilo principal (evita bloqueos/ANR al pulsar "Escanear").
+            withContext(Dispatchers.IO) {
+                targetIps.addAll(getKernelArpTable())
+            }
+            val totalTargets = targetIps.size
+
             withContext(Dispatchers.Main) {
                 uiState = uiState.copy(
                     isScanning = true,
@@ -169,7 +176,6 @@ class ScanViewModel @Inject constructor(
 
                     if (localParts.size == 4) sendSubnetBroadcast("${localParts[0]}.${localParts[1]}.${localParts[2]}")
                     if (gatewayParts.size == 4) sendSubnetBroadcast("${gatewayParts[0]}.${gatewayParts[1]}.${gatewayParts[2]}")
-                    sendSubnetBroadcast("192.168.18")
 
                     val semaphore = Semaphore(35)
                     val scannedCounter = AtomicInteger(0)
@@ -178,7 +184,7 @@ class ScanViewModel @Inject constructor(
                     val jobs = targetIps.map { ip ->
                         async(Dispatchers.IO) {
                             semaphore.withPermit {
-                                sendUdpProbes(ip)
+                                // (sendUdpProbes ya se llama dentro de scanAddress; no duplicar aquí)
                                 val result = scanAddress(ip, localIp, gatewayIp, nsdDevices)
                                 if (result != null) {
                                     foundDevices.add(result)
@@ -272,29 +278,17 @@ class ScanViewModel @Inject constructor(
             reachable = isDeviceReachable(ip, localIp)
         }
 
-        // 6. Probar puertos TCP principales (Windows SMB/WSD/RPC 445/139/135/5357/3389, AirPlay 5000/7000, Mac 631/5900/22, Web 80/443/8080/3000/5001/8000, iPhones 62078, Android 8008/5555)
+        // 6. Probar los puertos TCP más representativos (Windows 445/139/135/5357, Apple 5000/7000/62078,
+        //    web/impresoras/SSH 80/443/631/22, Android 8008). Lista recortada y con menor timeout para
+        //    no alargar el escaneo con IPs que no responden.
         if (!reachable) {
-            reachable = tryPort(ip, 445, 200) ||
-                    tryPort(ip, 139, 200) ||
-                    tryPort(ip, 135, 200) ||
-                    tryPort(ip, 5357, 200) ||
-                    tryPort(ip, 3389, 200) ||
-                    tryPort(ip, 5000, 200) ||
-                    tryPort(ip, 7000, 200) ||
-                    tryPort(ip, 80, 200) ||
-                    tryPort(ip, 443, 200) ||
-                    tryPort(ip, 631, 200) ||
-                    tryPort(ip, 5900, 200) ||
-                    tryPort(ip, 22, 200) ||
-                    tryPort(ip, 53, 200) ||
-                    tryPort(ip, 8080, 200) ||
-                    tryPort(ip, 62078, 200) ||
-                    tryPort(ip, 8008, 200) ||
-                    tryPort(ip, 3000, 200) ||
-                    tryPort(ip, 5001, 200) ||
-                    tryPort(ip, 8000, 200) ||
-                    tryPort(ip, 49152, 200) ||
-                    tryPort(ip, 49153, 200)
+            val fallbackPorts = intArrayOf(445, 139, 135, 5357, 5000, 7000, 62078, 80, 443, 631, 22, 8008)
+            for (port in fallbackPorts) {
+                if (tryPort(ip, port, 150)) {
+                    reachable = true
+                    break
+                }
+            }
         }
 
         if (reachable || ip == gatewayIp) {
@@ -328,12 +322,18 @@ class ScanViewModel @Inject constructor(
 
             val initialHostName = if (rawHostName != null && rawHostName != ip) rawHostName else defaultName
             val (inferredName, inferredType) = inferDeviceTypeAndName(ip, gatewayIp, initialHostName, macAddress)
+            // "Identificado" = conseguimos un nombre real o reconocimos el fabricante por la MAC.
+            val identified = rawHostName != null || vendorName != null || ip == gatewayIp
 
             return@withContext DeviceScanResult(
                 ip = ip,
                 hostName = inferredName,
                 deviceType = inferredType,
-                isGateway = ip == gatewayIp
+                isGateway = ip == gatewayIp,
+                macAddress = macAddress,
+                vendor = vendorName,
+                isRandomizedMac = macAddress?.let { isRandomizedMac(it) } ?: false,
+                isIdentified = identified
             )
         }
 
@@ -747,14 +747,6 @@ class ScanViewModel @Inject constructor(
         }
     }
 
-    private fun generateSubnetIps(subnetPrefix: String): List<String> {
-        val list = mutableListOf<String>()
-        for (i in 1..254) {
-            list.add("$subnetPrefix.$i")
-        }
-        return list
-    }
-
     @Suppress("DEPRECATION")
     private fun startNsdDiscovery(
         context: Context,
@@ -879,25 +871,12 @@ class ScanViewModel @Inject constructor(
 
                     val ip = packet.address?.hostAddress ?: continue
                     val len = packet.length
+                    // Solo asociamos el nombre a la IP REAL que envió el paquete (packet.address),
+                    // nunca a IPs "adivinadas" del contenido: eso creaba dispositivos fantasma.
                     val name = extractDeviceNameFromPacket(packet.data, len)
                     if (name != null) {
                         discoveredDevicesMap[ip] = name
                         Log.d("ScanDebug", "MULTICAST mDNS CAPTURADO -> IP=$ip, Nombre=$name")
-                    }
-
-                    // Extraer IPv4 explícitas del cuerpo del paquete A-Record de mDNS
-                    for (i in 0 until len - 4) {
-                        val b1 = packet.data[i].toInt() and 0xFF
-                        val b2 = packet.data[i + 1].toInt() and 0xFF
-                        val b3 = packet.data[i + 2].toInt() and 0xFF
-                        val b4 = packet.data[i + 3].toInt() and 0xFF
-
-                        if (b1 == 192 && b2 == 168 && b4 in 1..254) {
-                            val extractedIp = "$b1.$b2.$b3.$b4"
-                            val currentName = name ?: "MacBook Pro (Apple)"
-                            discoveredDevicesMap[extractedIp] = currentName
-                            Log.d("ScanDebug", "IPv4 extraída de mDNS -> IP=$extractedIp, Nombre=$currentName")
-                        }
                     }
                 } catch (_: Exception) {
                     // Timeout por ciclo
@@ -1265,62 +1244,6 @@ class ScanViewModel @Inject constructor(
             null
         } catch (_: Exception) {
             null
-        }
-    }
-
-    private fun determineDeviceType(ip: String, gatewayIp: String, hostName: String): String {
-        val lower = hostName.lowercase(Locale.US)
-        return when {
-            ip == gatewayIp -> "Router / Gateway"
-
-            // Apple Mac
-            lower.contains("macbook") || lower.contains("imac") || lower.contains("mac-mini") ||
-                    lower.contains("mac-studio") || lower.contains("mac-pro") || lower.contains("apple") ||
-                    lower.contains("darwin") || lower.contains("mac") -> "Ordenador (Mac)"
-
-            // Apple iOS
-            lower.contains("iphone") || lower.contains("ipad") || lower.contains("ipod") ||
-                    lower.contains("watch") || lower.contains("ios") -> "Móvil (Apple iOS)"
-
-            // Android (Todas las marcas populares)
-            lower.contains("android") || lower.contains("galaxy") || lower.contains("samsung") ||
-                    lower.contains("pixel") || lower.contains("xiaomi") || lower.contains("redmi") ||
-                    lower.contains("poco") || lower.contains("oppo") || lower.contains("realme") ||
-                    lower.contains("vivo") || lower.contains("oneplus") || lower.contains("huawei") ||
-                    lower.contains("honor") || lower.contains("motorola") || lower.contains("moto") ||
-                    lower.contains("nokia") || lower.contains("zte") || lower.contains("tecno") ||
-                    lower.contains("infinix") || lower.contains("xperia") || lower.contains("lenovo") ||
-                    lower.contains("asus") || lower.contains("tcl") -> "Móvil (Android)"
-
-            // Windows PC (Todas las marcas y palabras clave)
-            lower.contains("desktop") || lower.contains("laptop") || lower.contains("pc") ||
-                    lower.contains("win") || lower.contains("windows") || lower.contains("workstation") ||
-                    lower.contains("surface") || lower.contains("thinkpad") || lower.contains("msi") ||
-                    lower.contains("dell") || lower.contains("hp") || lower.contains("acer") -> "Ordenador (Windows)"
-
-            // Smart TV / Multimedia
-            lower.contains("tv") || lower.contains("chromecast") || lower.contains("roku") ||
-                    lower.contains("firestick") || lower.contains("firetv") || lower.contains("bravia") ||
-                    lower.contains("webos") || lower.contains("tizen") || lower.contains("mibox") ||
-                    lower.contains("mi-box") || lower.contains("apple-tv") -> "Smart TV / Media"
-
-            // Impresoras
-            lower.contains("printer") || lower.contains("epson") || lower.contains("hp") ||
-                    lower.contains("canon") || lower.contains("brother") || lower.contains("xerox") ||
-                    lower.contains("lexmark") || lower.contains("ricoh") -> "Impresora"
-
-            else -> {
-                // Inspección dinámica por puerto/servicio cuando el nombre no es descriptivo
-                if (tryPort(ip, 5357, 100) || tryPort(ip, 445, 100) || tryPort(ip, 139, 100) || tryPort(ip, 135, 100)) {
-                    "Ordenador (Windows)"
-                } else if (tryPort(ip, 5555, 100) || tryPort(ip, 8008, 100)) {
-                    "Móvil (Android)"
-                } else if (tryPort(ip, 5000, 100) || tryPort(ip, 7000, 100) || tryPort(ip, 5900, 100)) {
-                    "Dispositivo Apple / Mac"
-                } else {
-                    "Dispositivo de red"
-                }
-            }
         }
     }
 

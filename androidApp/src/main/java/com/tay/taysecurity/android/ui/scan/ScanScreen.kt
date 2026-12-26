@@ -382,6 +382,31 @@ fun DeviceItemCard(device: DeviceScanResult) {
                     fontSize = 13.sp,
                     fontFamily = FontFamily(Font(R.font.gabi_regular))
                 )
+                device.macAddress?.let { mac ->
+                    Text(
+                        text = "MAC: $mac" + (device.vendor?.let { " • $it" } ?: ""),
+                        color = Color.Gray,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily(Font(R.font.gabi_regular))
+                    )
+                }
+                if (device.isRandomizedMac) {
+                    Text(
+                        text = "MAC aleatoria (privacidad del dispositivo)",
+                        color = Color(0xFFFFC107),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily(Font(R.font.gabi_regular))
+                    )
+                }
+                if (!device.isIdentified && !device.isSelf && !device.isGateway) {
+                    Text(
+                        text = "⚠️ Dispositivo no identificado",
+                        color = Color(0xFFFF7043),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily(Font(R.font.gabi_regular))
+                    )
+                }
             }
 
             Box(

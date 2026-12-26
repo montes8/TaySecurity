@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tay.taysecurity.android.component.TopBarBack
 import com.tay.taysecurity.android.ui.wiifi.model.AvailableWifiNetwork
+import com.tay.taysecurity.android.utils.WifiSecurity
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
@@ -55,6 +56,10 @@ fun NetworkDetailScreen(
         ) {
             item {
                 HeaderDetailCard(network)
+            }
+
+            item {
+                SecurityVerdictCard(securityType = network.securityType, isWps = network.isWpsEnabled)
             }
 
             item {
@@ -133,6 +138,14 @@ fun NetworkDetailScreen(
 
             item {
                 DetailItemCard(
+                    title = "WPS (Wi-Fi Protected Setup)",
+                    techValue = if (network.isWpsEnabled) "⚠️ Activado (Riesgo)" else "Desactivado",
+                    techExplanation = "WPS permite emparejar con un PIN de 8 dígitos, vulnerable a fuerza bruta (Reaver) y Pixie Dust. Si está activado, se recomienda desactivarlo en el router."
+                )
+            }
+
+            item {
+                DetailItemCard(
                     title = "Passpoint (Hotspot 2.0)",
                     techValue = if (network.isPasspoint) "Soportado" else "No Soportado",
                     techExplanation = "Indica si la red soporta autenticación automática empresarial o pública Passpoint / HS2.0."
@@ -152,6 +165,56 @@ fun NetworkDetailScreen(
                     title = "BSSID (Dirección MAC del Router)",
                     techValue = network.bssid,
                     techExplanation = "Identificador único de hardware (Media Access Control) de la interfaz de radio del punto de acceso."
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SecurityVerdictCard(securityType: String, isWps: Boolean) {
+    val verdict = WifiSecurity.rate(securityType)
+    val color = Color(verdict.rating.colorHex)
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        backgroundColor = Color(0xFF181818),
+        border = BorderStroke(1.dp, color),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Security,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Seguridad: ${verdict.rating.label}",
+                    color = color,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "($securityType)",
+                    color = Color.Gray,
+                    fontSize = 12.sp
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = verdict.description,
+                color = Color.White,
+                fontSize = 13.sp
+            )
+            if (isWps) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "⚠️ Además tiene WPS activado, que es un punto débil extra. Si es tu red, desactívalo en el router.",
+                    color = Color(0xFFFFC107),
+                    fontSize = 12.sp
                 )
             }
         }
