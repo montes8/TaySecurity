@@ -70,6 +70,12 @@ fun AdvancedDetectorsListScreen(
             }
 
             TayCardItemNext(
+                text = "Localizador de IP (Geolocalización)"
+            ) {
+                navController.navigate(DestinationsMain.IpLocatorScreen)
+            }
+
+            TayCardItemNext(
                 text = "Auditoría de Teclados Activos (Anti-Keylogger)"
             ) {
                 navController.navigate(DestinationsMain.KeyboardDetectorScreen)
