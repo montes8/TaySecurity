@@ -3,8 +3,6 @@ package com.tay.taysecurity.android.ui.iplocator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,17 +37,14 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tay.taysecurity.android.component.TopBarBack
 
@@ -139,8 +134,6 @@ fun IpLocatorScreen(
             }
 
             state.result?.let { r ->
-                val mapHtml = remember(r.latitude, r.longitude) { buildSingleMapHtml(r) }
-
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     backgroundColor = Color(0xFF181818),
@@ -165,28 +158,6 @@ fun IpLocatorScreen(
                                 )
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        AndroidView(
-                            factory = { ctx ->
-                                WebView(ctx).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    webViewClient = WebViewClient()
-                                }
-                            },
-                            update = { wv ->
-                                if (wv.tag != mapHtml) {
-                                    wv.tag = mapHtml
-                                    wv.loadDataWithBaseURL("https://www.openstreetmap.org", mapHtml, "text/html", "UTF-8", null)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(190.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -235,24 +206,6 @@ fun IpLocatorScreen(
             }
         }
     }
-}
-
-/** Mapa Leaflet (OpenStreetMap) con un marcador en la ubicación de la IP. */
-private fun buildSingleMapHtml(r: IpLocationResult): String {
-    val safeLabel = "${r.city}, ${r.country} (${r.ip})".replace("\\", " ").replace("\"", " ")
-    return """
-        <!DOCTYPE html><html><head>
-        <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-        <link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>
-        <script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>
-        <style>html,body,#map{height:100%;margin:0;padding:0;background:#111}</style>
-        </head><body><div id='map'></div>
-        <script>
-          var map=L.map('map',{attributionControl:false}).setView([${r.latitude},${r.longitude}],11);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-          L.marker([${r.latitude},${r.longitude}]).addTo(map).bindPopup("$safeLabel");
-        </script></body></html>
-    """.trimIndent()
 }
 
 @Composable

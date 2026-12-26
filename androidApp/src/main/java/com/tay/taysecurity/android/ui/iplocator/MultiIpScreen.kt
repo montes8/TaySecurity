@@ -1,8 +1,8 @@
 package com.tay.taysecurity.android.ui.iplocator
 
 import android.annotation.SuppressLint
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,22 +30,21 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tay.taysecurity.android.component.TopBarBack
 
-@SuppressLint("UnusedMaterialScaffoldPaddingParameter", "SetJavaScriptEnabled")
+@SuppressLint("UnusedMaterialScaffoldPaddingParameter")
 @Composable
 fun MultiIpScreen(
     viewModel: MultiIpViewModel = hiltViewModel(),
@@ -72,7 +71,7 @@ fun MultiIpScreen(
                 fontSize = 12.sp
             )
             Text(
-                text = "Se ubicarán todas y se unirán con líneas en el mapa. ¿Solo quieres ver cómo se ve un recorrido? Usa el botón \"Recorrido de ejemplo por Lima\".",
+                text = "Se ubicarán todas y se unirán con líneas en el mapa, de un punto al siguiente.",
                 color = Color.Gray,
                 fontSize = 11.sp
             )
@@ -117,19 +116,6 @@ fun MultiIpScreen(
                 }
             }
 
-            Button(
-                onClick = { viewModel.loadLimaDemo() },
-                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF2A2A2A)),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-            ) {
-                Icon(Icons.Default.Place, contentDescription = null, tint = Color.Magenta, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Recorrido de ejemplo por Lima", color = Color.White)
-            }
-
             state.errorMessage?.let { msg ->
                 Card(
                     shape = RoundedCornerShape(12.dp),
@@ -142,34 +128,31 @@ fun MultiIpScreen(
             }
 
             if (state.located.isNotEmpty()) {
-                val html = remember(state.located) { buildMapHtml(state.located) }
+                val context = LocalContext.current
 
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    backgroundColor = Color(0xFF181818),
-                    border = BorderStroke(1.dp, Color.Magenta),
-                    modifier = Modifier.fillMaxWidth()
+                Button(
+                    onClick = {
+                        val url = buildGoogleMapsRouteUrl(state.located)
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = Color.Magenta),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                webViewClient = WebViewClient()
-                            }
-                        },
-                        update = { wv ->
-                            if (wv.tag != html) {
-                                wv.tag = html
-                                wv.loadDataWithBaseURL("https://www.openstreetmap.org", html, "text/html", "UTF-8", null)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(320.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
+                    Icon(Icons.Default.Map, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Ver recorrido en Google Maps", color = Color.White, fontWeight = FontWeight.Bold)
                 }
+
+                Text(
+                    text = "Se abrirá Google Maps con los ${state.located.size} puntos unidos por una ruta (de un punto al siguiente).",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
 
                 // Lista de ubicaciones encontradas
                 state.located.forEachIndexed { index, loc ->
@@ -221,28 +204,16 @@ fun MultiIpScreen(
     }
 }
 
-/** Construye un mapa Leaflet (OpenStreetMap) con un marcador por IP y una línea que las une. */
-private fun buildMapHtml(points: List<LocatedIp>): String {
-    val pts = points.joinToString(",") { p ->
-        val safeLabel = "${p.label} (${p.ip})".replace("\\", " ").replace("\"", " ")
-        "[${p.latitude},${p.longitude},\"$safeLabel\"]"
+/**
+ * Enlace de Google Maps que une todos los puntos con una ruta (de uno al siguiente).
+ * Con un solo punto, abre el mapa centrado en esa ubicación.
+ */
+private fun buildGoogleMapsRouteUrl(points: List<LocatedIp>): String {
+    return if (points.size == 1) {
+        val p = points[0]
+        "https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}"
+    } else {
+        val path = points.joinToString("/") { "${it.latitude},${it.longitude}" }
+        "https://www.google.com/maps/dir/$path"
     }
-    return """
-        <!DOCTYPE html><html><head>
-        <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-        <link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>
-        <script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>
-        <style>html,body,#map{height:100%;margin:0;padding:0;background:#111}</style>
-        </head><body><div id='map'></div>
-        <script>
-          var pts=[$pts];
-          var map=L.map('map',{attributionControl:false});
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
-          var ll=[];
-          pts.forEach(function(p,i){var m=L.marker([p[0],p[1]]).addTo(map);m.bindPopup((i+1)+'. '+p[2]);ll.push([p[0],p[1]]);});
-          if(ll.length>1){L.polyline(ll,{color:'#ff00ff',weight:3}).addTo(map);}
-          if(ll.length==1){map.setView(ll[0],12);}
-          else if(ll.length>1){map.fitBounds(ll,{padding:[30,30]});}
-        </script></body></html>
-    """.trimIndent()
 }
