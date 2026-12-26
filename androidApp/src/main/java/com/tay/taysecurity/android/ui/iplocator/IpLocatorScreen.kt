@@ -32,11 +32,15 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,12 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.tay.taysecurity.android.component.TopBarBack
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter", "SetJavaScriptEnabled")
@@ -168,21 +167,42 @@ fun IpLocatorScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        val point = LatLng(r.latitude, r.longitude)
-                        val cameraPositionState = rememberCameraPositionState {
-                            position = CameraPosition.fromLatLngZoom(point, 11f)
-                        }
-                        GoogleMap(
+                        val point = remember(r.latitude, r.longitude) { LatLng(r.latitude, r.longitude) }
+                        val titles = listOf(r.city.ifBlank { r.country })
+                        val snippets = listOf(r.ip)
+                        var showFullMap by remember(point) { mutableStateOf(false) }
+
+                        RouteMap(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(200.dp)
                                 .clip(RoundedCornerShape(12.dp)),
-                            cameraPositionState = cameraPositionState
+                            points = listOf(point),
+                            titles = titles,
+                            snippets = snippets,
+                            drawLine = false
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Button(
+                            onClick = { showFullMap = true },
+                            colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF2A2A2A)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Marker(
-                                state = MarkerState(position = point),
-                                title = r.city.ifBlank { r.country },
-                                snippet = r.ip
+                            Icon(Icons.Default.Fullscreen, contentDescription = null, tint = Color.Magenta, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Ver pantalla completa", color = Color.White)
+                        }
+
+                        if (showFullMap) {
+                            FullScreenMapDialog(
+                                points = listOf(point),
+                                titles = titles,
+                                snippets = snippets,
+                                drawLine = false,
+                                onDismiss = { showFullMap = false }
                             )
                         }
 

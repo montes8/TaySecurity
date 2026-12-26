@@ -30,11 +30,15 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,15 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.Polyline
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.tay.taysecurity.android.component.TopBarBack
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
@@ -143,9 +139,11 @@ fun MultiIpScreen(
                 val points = remember(state.located) {
                     state.located.map { LatLng(it.latitude, it.longitude) }
                 }
-                val cameraPositionState = rememberCameraPositionState {
-                    position = CameraPosition.fromLatLngZoom(points.firstOrNull() ?: LatLng(0.0, 0.0), 3f)
+                val titles = remember(state.located) {
+                    state.located.mapIndexed { i, l -> "${i + 1}. ${l.ip}" }
                 }
+                val snippets = remember(state.located) { state.located.map { it.label } }
+                var showFullMap by remember(state.located) { mutableStateOf(false) }
 
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -153,37 +151,42 @@ fun MultiIpScreen(
                     border = BorderStroke(1.dp, Color.Magenta),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    GoogleMap(
+                    RouteMap(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(320.dp),
-                        cameraPositionState = cameraPositionState,
-                        onMapLoaded = {
-                            runCatching {
-                                if (points.size == 1) {
-                                    cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(points[0], 11f))
-                                } else if (points.size > 1) {
-                                    val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
-                                    cameraPositionState.move(CameraUpdateFactory.newLatLngBounds(bounds, 120))
-                                }
-                            }
-                        }
-                    ) {
-                        state.located.forEachIndexed { i, loc ->
-                            Marker(
-                                state = MarkerState(position = points[i]),
-                                title = "${i + 1}. ${loc.ip}",
-                                snippet = loc.label
-                            )
-                        }
-                        if (points.size > 1) {
-                            Polyline(points = points, color = Color.Magenta, width = 8f)
-                        }
-                    }
+                        points = points,
+                        titles = titles,
+                        snippets = snippets,
+                        drawLine = true
+                    )
+                }
+
+                Button(
+                    onClick = { showFullMap = true },
+                    colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF2A2A2A)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Icon(Icons.Default.Fullscreen, contentDescription = null, tint = Color.Magenta, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Ver pantalla completa", color = Color.White)
+                }
+
+                if (showFullMap) {
+                    FullScreenMapDialog(
+                        points = points,
+                        titles = titles,
+                        snippets = snippets,
+                        drawLine = true,
+                        onDismiss = { showFullMap = false }
+                    )
                 }
 
                 Text(
-                    text = "Mapa interactivo: pellizca para acercar y ver calles. Los puntos van unidos por líneas rectas.",
+                    text = "El mapa de arriba es interactivo. Para moverte y hacer zoom con libertad (sin que el scroll interfiera), usa \"Ver pantalla completa\".",
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
