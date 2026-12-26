@@ -3,6 +3,8 @@ package com.tay.taysecurity.android.ui.iplocator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,16 +27,19 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Card
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil3.compose.AsyncImage
 import com.tay.taysecurity.android.component.TopBarBack
 
-@SuppressLint("UnusedMaterialScaffoldPaddingParameter")
+@SuppressLint("UnusedMaterialScaffoldPaddingParameter", "SetJavaScriptEnabled")
 @Composable
 fun IpLocatorScreen(
     viewModel: IpLocatorViewModel = hiltViewModel(),
@@ -82,6 +87,13 @@ fun IpLocatorScreen(
                 label = { Text("IP o dominio", color = Color.Gray) },
                 placeholder = { Text("Ej: 200.48.225.130 o google.com", color = Color(0xFF666666)) },
                 singleLine = true,
+                trailingIcon = {
+                    if (state.query.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.onQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "Limpiar", tint = Color.Gray)
+                        }
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 colors = TextFieldDefaults.outlinedTextFieldColors(
                     textColor = Color.White,
@@ -127,10 +139,7 @@ fun IpLocatorScreen(
             }
 
             state.result?.let { r ->
-                // Mapa estático de OpenStreetMap (gratis, sin clave)
-                val mapUrl = "https://staticmap.openstreetmap.de/staticmap.php" +
-                        "?center=${r.latitude},${r.longitude}&zoom=10&size=640x320" +
-                        "&markers=${r.latitude},${r.longitude},red-pushpin"
+                val mapHtml = remember(r.latitude, r.longitude) { buildSingleMapHtml(r) }
 
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -159,12 +168,23 @@ fun IpLocatorScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        AsyncImage(
-                            model = mapUrl,
-                            contentDescription = "Mapa de la ubicación",
+                        AndroidView(
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    webViewClient = WebViewClient()
+                                }
+                            },
+                            update = { wv ->
+                                if (wv.tag != mapHtml) {
+                                    wv.tag = mapHtml
+                                    wv.loadDataWithBaseURL("https://www.openstreetmap.org", mapHtml, "text/html", "UTF-8", null)
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(170.dp)
+                                .height(190.dp)
                                 .clip(RoundedCornerShape(12.dp))
                         )
 
@@ -215,6 +235,24 @@ fun IpLocatorScreen(
             }
         }
     }
+}
+
+/** Mapa Leaflet (OpenStreetMap) con un marcador en la ubicación de la IP. */
+private fun buildSingleMapHtml(r: IpLocationResult): String {
+    val safeLabel = "${r.city}, ${r.country} (${r.ip})".replace("\\", " ").replace("\"", " ")
+    return """
+        <!DOCTYPE html><html><head>
+        <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+        <link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>
+        <script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>
+        <style>html,body,#map{height:100%;margin:0;padding:0;background:#111}</style>
+        </head><body><div id='map'></div>
+        <script>
+          var map=L.map('map',{attributionControl:false}).setView([${r.latitude},${r.longitude}],11);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+          L.marker([${r.latitude},${r.longitude}]).addTo(map).bindPopup("$safeLabel");
+        </script></body></html>
+    """.trimIndent()
 }
 
 @Composable

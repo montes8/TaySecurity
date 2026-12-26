@@ -301,6 +301,12 @@ fun NavigationHostMain(
             )
         }
 
+        composable<DestinationsMain.MultiIpScreen> {
+            com.tay.taysecurity.android.ui.iplocator.MultiIpScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable<DestinationsMain.NetworkScreen> {
             NetworkScreen(
                 onOpenPasswordMeter = {
@@ -414,6 +420,7 @@ sealed interface DestinationsMain {
     @Serializable data object NetworkScreen : DestinationsMain, SecureDestination
     @Serializable data object PasswordStrengthScreen : DestinationsMain
     @Serializable data object IpLocatorScreen : DestinationsMain
+    @Serializable data object MultiIpScreen : DestinationsMain
     @Serializable data class NetworkDetailScreen(
         val ssid: String,
         val bssid: String,

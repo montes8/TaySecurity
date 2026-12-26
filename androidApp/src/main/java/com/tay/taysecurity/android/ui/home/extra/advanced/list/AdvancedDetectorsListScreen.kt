@@ -76,6 +76,12 @@ fun AdvancedDetectorsListScreen(
             }
 
             TayCardItemNext(
+                text = "Triangulación de IPs (Mapa con líneas)"
+            ) {
+                navController.navigate(DestinationsMain.MultiIpScreen)
+            }
+
+            TayCardItemNext(
                 text = "Auditoría de Teclados Activos (Anti-Keylogger)"
             ) {
                 navController.navigate(DestinationsMain.KeyboardDetectorScreen)

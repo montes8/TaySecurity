@@ -8,10 +8,8 @@ import com.tay.taysecurity.android.ui.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.net.InetAddress
 import javax.inject.Inject
-import javax.net.ssl.HttpsURLConnection
 
 data class IpLocationResult(
     val ip: String,
@@ -76,7 +74,7 @@ class IpLocatorViewModel @Inject constructor(
                 return@execute
             }
 
-            if (isPrivateOrLocal(resolvedIp)) {
+            if (IpGeoApi.isPrivateOrLocal(resolvedIp)) {
                 withContext(Dispatchers.Main) {
                     uiState = uiState.copy(
                         isLoading = false,
@@ -86,7 +84,7 @@ class IpLocatorViewModel @Inject constructor(
                 return@execute
             }
 
-            val result = fetchLocation(resolvedIp)
+            val result = IpGeoApi.fetchLocation(resolvedIp)
             withContext(Dispatchers.Main) {
                 uiState = if (result != null) {
                     uiState.copy(isLoading = false, result = result, errorMessage = null)
@@ -100,48 +98,4 @@ class IpLocatorViewModel @Inject constructor(
         }
     }
 
-    private fun fetchLocation(ip: String): IpLocationResult? {
-        return try {
-            val url = java.net.URL("https://ipwho.is/$ip")
-            val conn = url.openConnection() as HttpsURLConnection
-            conn.connectTimeout = 6000
-            conn.readTimeout = 6000
-            conn.requestMethod = "GET"
-            conn.setRequestProperty("User-Agent", "TaySecurity")
-            val text = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-
-            val json = JSONObject(text)
-            if (!json.optBoolean("success", false)) return null
-
-            val connection = json.optJSONObject("connection")
-            val flag = json.optJSONObject("flag")
-
-            IpLocationResult(
-                ip = json.optString("ip", ip),
-                city = json.optString("city", ""),
-                region = json.optString("region", ""),
-                country = json.optString("country", ""),
-                countryCode = json.optString("country_code", ""),
-                flagEmoji = flag?.optString("emoji", "") ?: "",
-                isp = connection?.optString("isp", "") ?: "",
-                org = connection?.optString("org", "") ?: "",
-                latitude = json.optDouble("latitude", 0.0),
-                longitude = json.optDouble("longitude", 0.0),
-                timezone = json.optJSONObject("timezone")?.optString("id", "") ?: ""
-            )
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun isPrivateOrLocal(ip: String): Boolean {
-        return try {
-            val addr = InetAddress.getByName(ip)
-            addr.isSiteLocalAddress || addr.isLoopbackAddress ||
-                addr.isLinkLocalAddress || addr.isAnyLocalAddress
-        } catch (_: Exception) {
-            false
-        }
-    }
 }
