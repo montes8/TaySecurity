@@ -24,8 +24,8 @@ data class LocatedIp(
 )
 
 data class MultiIpUiState(
-    // IPs de muestra verificadas en 5 países (Perú, EE.UU., España, P. Bajos, Australia)
-    val query: String = "200.48.225.130, 8.8.8.8, 80.58.61.250, 193.0.14.129, 139.130.4.5",
+    // IPs de muestra verificadas en Perú, en ciudades distintas (Lima, Mala, Andahuaylas)
+    val query: String = "200.48.225.130, 190.116.0.1, 200.37.108.1",
     val isLoading: Boolean = false,
     val located: List<LocatedIp> = emptyList(),
     val failed: List<String> = emptyList(),
@@ -46,6 +46,22 @@ class MultiIpViewModel @Inject constructor(
 
     fun onQueryChange(value: String) {
         uiState = uiState.copy(query = value)
+    }
+
+    /**
+     * Carga un recorrido de ejemplo por Lima (5 distritos reales) para mostrar
+     * cómo se vería el trayecto de una persona moviéndose, unido con líneas.
+     * No usa la API: son coordenadas fijas de distritos de Lima.
+     */
+    fun loadLimaDemo() {
+        val ruta = listOf(
+            LocatedIp("demo", "Callao", "Lima, Perú", -12.0566, -77.1181, "Recorrido de ejemplo"),
+            LocatedIp("demo", "Cercado de Lima", "Lima, Perú", -12.0463, -77.0428, "Recorrido de ejemplo"),
+            LocatedIp("demo", "San Isidro", "Lima, Perú", -12.0970, -77.0365, "Recorrido de ejemplo"),
+            LocatedIp("demo", "Miraflores", "Lima, Perú", -12.1211, -77.0297, "Recorrido de ejemplo"),
+            LocatedIp("demo", "Barranco", "Lima, Perú", -12.1494, -77.0206, "Recorrido de ejemplo")
+        )
+        uiState = uiState.copy(isLoading = false, located = ruta, failed = emptyList(), errorMessage = null)
     }
 
     fun locate() {

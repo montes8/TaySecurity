@@ -72,7 +72,7 @@ fun MultiIpScreen(
                 fontSize = 12.sp
             )
             Text(
-                text = "Se ubicarán todas y se unirán con líneas en el mapa.",
+                text = "Se ubicarán todas y se unirán con líneas en el mapa. ¿Solo quieres ver cómo se ve un recorrido? Usa el botón \"Recorrido de ejemplo por Lima\".",
                 color = Color.Gray,
                 fontSize = 11.sp
             )
@@ -115,6 +115,19 @@ fun MultiIpScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Localizar y trazar", color = Color.White, fontWeight = FontWeight.Bold)
                 }
+            }
+
+            Button(
+                onClick = { viewModel.loadLimaDemo() },
+                colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF2A2A2A)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+            ) {
+                Icon(Icons.Default.Place, contentDescription = null, tint = Color.Magenta, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Recorrido de ejemplo por Lima", color = Color.White)
             }
 
             state.errorMessage?.let { msg ->
@@ -226,10 +239,9 @@ private fun buildMapHtml(points: List<LocatedIp>): String {
           var map=L.map('map',{attributionControl:false});
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
           var ll=[];
-          pts.forEach(function(p){var m=L.marker([p[0],p[1]]).addTo(map);m.bindPopup(p[2]);ll.push([p[0],p[1]]);});
-          if(ll.length>=3){L.polygon(ll,{color:'#ff00ff',weight:2,fillOpacity:0.08}).addTo(map);}
-          else if(ll.length==2){L.polyline(ll,{color:'#ff00ff',weight:2}).addTo(map);}
-          if(ll.length==1){map.setView(ll[0],10);}
+          pts.forEach(function(p,i){var m=L.marker([p[0],p[1]]).addTo(map);m.bindPopup((i+1)+'. '+p[2]);ll.push([p[0],p[1]]);});
+          if(ll.length>1){L.polyline(ll,{color:'#ff00ff',weight:3}).addTo(map);}
+          if(ll.length==1){map.setView(ll[0],12);}
           else if(ll.length>1){map.fitBounds(ll,{padding:[30,30]});}
         </script></body></html>
     """.trimIndent()
