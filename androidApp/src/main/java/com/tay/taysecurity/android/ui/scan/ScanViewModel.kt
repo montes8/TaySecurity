@@ -1256,11 +1256,27 @@ class ScanViewModel @Inject constructor(
     private fun getHostName(ip: String): String? {
         return try {
             val inetAddress = InetAddress.getByName(ip)
-            val canonical = inetAddress.canonicalHostName
-            if (canonical != ip && canonical.isNotBlank()) canonical else inetAddress.hostName.takeIf { it != ip }
+            val raw = inetAddress.canonicalHostName.takeIf { it != ip && it.isNotBlank() }
+                ?: inetAddress.hostName.takeIf { it != ip && it.isNotBlank() }
+                ?: return null
+            // Muchos móviles usan su modelo como hostname (Galaxy-A52, Redmi-Note-11...).
+            // El router lo devuelve por DNS inverso, a veces con sufijo de dominio local.
+            cleanHostName(raw)
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun cleanHostName(name: String): String? {
+        var n = name.trim()
+        for (suffix in listOf(".lan", ".home", ".local", ".localdomain", ".gateway", ".router")) {
+            if (n.endsWith(suffix, ignoreCase = true)) n = n.dropLast(suffix.length)
+        }
+        n = n.trim('.', ' ')
+        if (n.isBlank()) return null
+        // Un nombre que es solo la IP (o solo dígitos) no aporta.
+        if (n.all { it.isDigit() || it == '.' }) return null
+        return n
     }
 
     private fun inferDeviceTypeAndName(ip: String, gatewayIp: String, currentName: String, macAddress: String?): Pair<String, String> {
