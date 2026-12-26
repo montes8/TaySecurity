@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +43,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.Polyline
+import com.google.maps.android.compose.rememberCameraPositionState
 import com.tay.taysecurity.android.component.TopBarBack
 
 @SuppressLint("UnusedMaterialScaffoldPaddingParameter")
@@ -129,6 +139,54 @@ fun MultiIpScreen(
 
             if (state.located.isNotEmpty()) {
                 val context = LocalContext.current
+
+                val points = remember(state.located) {
+                    state.located.map { LatLng(it.latitude, it.longitude) }
+                }
+                val cameraPositionState = rememberCameraPositionState {
+                    position = CameraPosition.fromLatLngZoom(points.firstOrNull() ?: LatLng(0.0, 0.0), 3f)
+                }
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    backgroundColor = Color(0xFF181818),
+                    border = BorderStroke(1.dp, Color.Magenta),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    GoogleMap(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(320.dp),
+                        cameraPositionState = cameraPositionState,
+                        onMapLoaded = {
+                            runCatching {
+                                if (points.size == 1) {
+                                    cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(points[0], 11f))
+                                } else if (points.size > 1) {
+                                    val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
+                                    cameraPositionState.move(CameraUpdateFactory.newLatLngBounds(bounds, 120))
+                                }
+                            }
+                        }
+                    ) {
+                        state.located.forEachIndexed { i, loc ->
+                            Marker(
+                                state = MarkerState(position = points[i]),
+                                title = "${i + 1}. ${loc.ip}",
+                                snippet = loc.label
+                            )
+                        }
+                        if (points.size > 1) {
+                            Polyline(points = points, color = Color.Magenta, width = 8f)
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Mapa interactivo: pellizca para acercar y ver calles. Los puntos van unidos por líneas rectas.",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
 
                 Button(
                     onClick = {

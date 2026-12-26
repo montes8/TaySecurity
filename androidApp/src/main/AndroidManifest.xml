@@ -105,7 +105,7 @@
         </provider>
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyCVxsvtX_TtDbPin-XsYoWSd2pwfwBFH50" />
+            android:value="${MAPS_API_KEY}" />
         <activity
             android:name=".ui.home.HomeActivity"
             android:exported="true"
