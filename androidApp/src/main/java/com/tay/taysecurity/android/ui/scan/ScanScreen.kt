@@ -382,6 +382,23 @@ fun DeviceItemCard(device: DeviceScanResult) {
                     fontSize = 13.sp,
                     fontFamily = FontFamily(Font(R.font.gabi_regular))
                 )
+                device.model?.let { m ->
+                    Text(
+                        text = "Modelo: $m",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily(Font(R.font.gabi_regular))
+                    )
+                }
+                device.osInfo?.let { os ->
+                    Text(
+                        text = "Sistema: $os",
+                        color = Color(0xFF00BCD4),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily(Font(R.font.gabi_regular))
+                    )
+                }
                 device.macAddress?.let { mac ->
                     Text(
                         text = "MAC: $mac" + (device.vendor?.let { " • $it" } ?: ""),

@@ -42,7 +42,9 @@ data class DeviceScanResult(
     val macAddress: String? = null,
     val vendor: String? = null,
     val isRandomizedMac: Boolean = false,
-    val isIdentified: Boolean = true
+    val isIdentified: Boolean = true,
+    val osInfo: String? = null,
+    val model: String? = null
 )
 
 data class ScanUiState(
@@ -297,6 +299,7 @@ class ScanViewModel @Inject constructor(
             val httpTitleOrBanner = queryHttpBannerAndTitle(ip)
             val unicastMdnsName = queryDeviceMdnsUnicast(ip, 300)
             val canonicalDnsName = getHostName(ip)
+            val castInfo = queryCastInfo(ip)
 
             val netBiosName = netBiosInfo?.name
             val netBiosMac = netBiosInfo?.mac
@@ -306,10 +309,18 @@ class ScanViewModel @Inject constructor(
 
             val vendorName = lookupVendorByMac(macAddress)
 
-            val rawHostName = discoveredHostName 
-                ?: netBiosName 
-                ?: canonicalDnsName 
-                ?: unicastMdnsName 
+            // Fingerprinting de servicios: sistema/versión y modelo cuando el dispositivo los expone.
+            val osInfo = parseOsFromServer(ssdpInfo?.server) ?: castInfo?.osBuild
+            val model = ssdpInfo?.modelName
+                ?: castInfo?.model
+                ?: ssdpInfo?.manufacturer
+
+            val rawHostName = discoveredHostName
+                ?: netBiosName
+                ?: ssdpInfo?.friendlyName
+                ?: castInfo?.name
+                ?: canonicalDnsName
+                ?: unicastMdnsName
                 ?: httpTitleOrBanner
                 ?: ssdpInfo?.serverOrModel
 
@@ -322,8 +333,9 @@ class ScanViewModel @Inject constructor(
 
             val initialHostName = if (rawHostName != null && rawHostName != ip) rawHostName else defaultName
             val (inferredName, inferredType) = inferDeviceTypeAndName(ip, gatewayIp, initialHostName, macAddress)
-            // "Identificado" = conseguimos un nombre real o reconocimos el fabricante por la MAC.
-            val identified = rawHostName != null || vendorName != null || ip == gatewayIp
+            // "Identificado" = conseguimos nombre, fabricante, modelo o sistema.
+            val identified = rawHostName != null || vendorName != null ||
+                model != null || osInfo != null || ip == gatewayIp
 
             return@withContext DeviceScanResult(
                 ip = ip,
@@ -333,7 +345,9 @@ class ScanViewModel @Inject constructor(
                 macAddress = macAddress,
                 vendor = vendorName,
                 isRandomizedMac = macAddress?.let { isRandomizedMac(it) } ?: false,
-                isIdentified = identified
+                isIdentified = identified,
+                osInfo = osInfo,
+                model = model
             )
         }
 
@@ -578,7 +592,14 @@ class ScanViewModel @Inject constructor(
     }
 
     data class NetBiosInfo(val name: String, val mac: String?)
-    data class SsdpInfo(val serverOrModel: String)
+    data class SsdpInfo(
+        val serverOrModel: String,
+        val server: String? = null,
+        val friendlyName: String? = null,
+        val modelName: String? = null,
+        val manufacturer: String? = null
+    )
+    data class CastInfo(val name: String?, val model: String?, val osBuild: String?)
 
     private fun queryNetBiosInfo(ip: String): NetBiosInfo? {
         return try {
@@ -651,14 +672,129 @@ class ScanViewModel @Inject constructor(
             socket.close()
 
             val response = String(buf, 0, recvPacket.length, Charsets.US_ASCII)
-            var serverOrModel: String? = null
+            var server: String? = null
+            var location: String? = null
+            var usn: String? = null
             for (line in response.split("\r\n")) {
                 val lineLower = line.lowercase(Locale.US)
-                if (lineLower.startsWith("server:") || lineLower.startsWith("usn:") || lineLower.startsWith("location:")) {
-                    serverOrModel = line.substringAfter(":").trim()
+                when {
+                    lineLower.startsWith("server:") -> server = line.substringAfter(":").trim()
+                    lineLower.startsWith("location:") -> location = line.substringAfter(":").trim()
+                    lineLower.startsWith("usn:") -> usn = line.substringAfter(":").trim()
                 }
             }
-            if (!serverOrModel.isNullOrBlank()) SsdpInfo(serverOrModel) else null
+
+            // Descargar el XML de descripción UPnP (LOCATION) para obtener nombre y modelo reales
+            var friendlyName: String? = null
+            var modelName: String? = null
+            var manufacturer: String? = null
+            if (!location.isNullOrBlank()) {
+                val desc = fetchUpnpDescription(location)
+                friendlyName = desc?.get("friendlyName")
+                modelName = desc?.get("modelName")
+                manufacturer = desc?.get("manufacturer")
+            }
+
+            val serverOrModel = modelName ?: friendlyName ?: server ?: usn
+            if (serverOrModel.isNullOrBlank() && server.isNullOrBlank()) {
+                null
+            } else {
+                SsdpInfo(
+                    serverOrModel = serverOrModel ?: server ?: "",
+                    server = server,
+                    friendlyName = friendlyName,
+                    modelName = modelName,
+                    manufacturer = manufacturer
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Descarga el XML de descripción UPnP (vía socket crudo para no chocar con la política
+     * de cleartext de Android) y extrae nombre/modelo/fabricante.
+     */
+    private fun fetchUpnpDescription(locationUrl: String): Map<String, String>? {
+        return try {
+            val url = java.net.URL(locationUrl)
+            val host = url.host ?: return null
+            val port = if (url.port != -1) url.port else 80
+            val path = (url.path.ifBlank { "/" }) + (url.query?.let { "?$it" } ?: "")
+
+            val socket = Socket()
+            socket.connect(InetSocketAddress(host, port), 400)
+            socket.soTimeout = 500
+            val out = socket.getOutputStream()
+            out.write("GET $path HTTP/1.1\r\nHost: $host:$port\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+            out.flush()
+            val xml = socket.getInputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
+            socket.close()
+
+            val map = mutableMapOf<String, String>()
+            extractXmlTag(xml, "friendlyName")?.let { map["friendlyName"] = it }
+            extractXmlTag(xml, "modelName")?.let { map["modelName"] = it }
+            extractXmlTag(xml, "manufacturer")?.let { map["manufacturer"] = it }
+            if (map.isEmpty()) null else map
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun extractXmlTag(xml: String, tag: String): String? {
+        val open = "<$tag>"
+        val close = "</$tag>"
+        val start = xml.indexOf(open)
+        if (start == -1) return null
+        val end = xml.indexOf(close, start + open.length)
+        if (end == -1) return null
+        return xml.substring(start + open.length, end).trim().ifBlank { null }
+    }
+
+    /** Intenta deducir el sistema operativo/versión a partir de una cabecera SERVER/Server. */
+    private fun parseOsFromServer(server: String?): String? {
+        if (server.isNullOrBlank()) return null
+        val lower = server.lowercase(Locale.US)
+        val androidMatch = Regex("android[ /]?([0-9]+(\\.[0-9]+)*)?").find(lower)
+        return when {
+            androidMatch != null -> {
+                val ver = androidMatch.groupValues[1]
+                if (ver.isNotBlank()) "Android $ver" else "Android"
+            }
+            lower.contains("windows") -> "Windows"
+            lower.contains("darwin") || lower.contains("mac os") || lower.contains("macos") -> "macOS / Apple"
+            lower.contains("ios") -> "iOS"
+            lower.contains("linux") -> "Linux"
+            else -> server.take(40)
+        }
+    }
+
+    /** Consulta el device_info de Google Cast y extrae nombre, modelo y versión de build. */
+    private fun queryCastInfo(ip: String): CastInfo? {
+        return try {
+            val socket = Socket()
+            socket.connect(InetSocketAddress(ip, 8008), 200)
+            val out = socket.getOutputStream()
+            out.write("GET /setup/eureka/device_info HTTP/1.1\r\nHost: $ip:8008\r\nUser-Agent: Mozilla/5.0\r\n\r\n".toByteArray(Charsets.US_ASCII))
+            out.flush()
+
+            val buf = ByteArray(2048)
+            val read = socket.getInputStream().read(buf)
+            socket.close()
+            if (read > 0) {
+                val json = String(buf, 0, read, Charsets.UTF_8)
+                val lower = json.lowercase(Locale.US)
+                if (lower.contains("eureka") || lower.contains("model_name") || lower.contains("build_version") || lower.contains("cast")) {
+                    val name = json.substringAfter("\"name\":\"", "").substringBefore("\"", "").trim().ifBlank { null }
+                    val model = json.substringAfter("\"model_name\":\"", "").substringBefore("\"", "").trim().ifBlank { null }
+                    val build = json.substringAfter("\"cast_build_revision\":\"", "").substringBefore("\"", "").trim().ifBlank {
+                        json.substringAfter("\"build_version\":\"", "").substringBefore("\"", "").trim().ifBlank { null }
+                    }
+                    return CastInfo(name, model, build?.let { "Cast $it" })
+                }
+            }
+            null
         } catch (_: Exception) {
             null
         }
