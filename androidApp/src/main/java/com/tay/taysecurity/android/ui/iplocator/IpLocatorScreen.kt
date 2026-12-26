@@ -80,6 +80,7 @@ fun IpLocatorScreen(
                 value = state.query,
                 onValueChange = viewModel::onQueryChange,
                 label = { Text("IP o dominio", color = Color.Gray) },
+                placeholder = { Text("Ej: 200.48.225.130 o google.com", color = Color(0xFF666666)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 colors = TextFieldDefaults.outlinedTextFieldColors(

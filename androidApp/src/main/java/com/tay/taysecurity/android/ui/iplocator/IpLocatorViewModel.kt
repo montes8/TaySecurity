@@ -28,7 +28,7 @@ data class IpLocationResult(
 )
 
 data class IpLocatorUiState(
-    val query: String = "",
+    val query: String = "200.48.225.130", // IP pública de Lima, Perú (muestra)
     val isLoading: Boolean = false,
     val result: IpLocationResult? = null,
     val errorMessage: String? = null
